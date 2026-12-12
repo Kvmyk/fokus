@@ -1,0 +1,6 @@
+{
+  "name": "@fokus/rules",
+  "private": true,
+  "type": "module",
+  "exports": "./index.ts"
+}

@@ -1,0 +1,8 @@
+node_modules/
+.fokus/
+fokus.config.json
+raport/
+*.exe
+.env
+/vendor/
+/dist/

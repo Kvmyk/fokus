@@ -1,0 +1,45 @@
+[
+  {
+    "shape": "circle",
+    "color": "red",
+    "alt": "Czerwone koło",
+    "problem": false
+  },
+  {
+    "shape": "circle",
+    "color": "red",
+    "alt": "Zielony kwadrat",
+    "problem": true
+  },
+  {
+    "shape": "square",
+    "color": "blue",
+    "alt": "Niebieski kwadrat",
+    "problem": false
+  },
+  { "shape": "square", "color": "blue", "alt": "Ikona", "problem": true },
+  {
+    "shape": "square",
+    "color": "green",
+    "alt": "Zielony kwadrat",
+    "problem": false
+  },
+  {
+    "shape": "square",
+    "color": "green",
+    "alt": "Fioletowe koło",
+    "problem": true
+  },
+  {
+    "shape": "circle",
+    "color": "orange",
+    "alt": "Pomarańczowe koło",
+    "problem": false
+  },
+  {
+    "shape": "circle",
+    "color": "orange",
+    "alt": "DSC-546.jpg",
+    "problem": true
+  }
+]

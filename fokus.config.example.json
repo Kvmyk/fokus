@@ -1,0 +1,17 @@
+{
+  "domains": ["127.0.0.1:18764"],
+  "language": "pl",
+  "maxPages": 20,
+  "concurrency": 4,
+  "requestsPerSecond": 10,
+  "maxTabs": 200,
+  "viewports": [{ "width": 1280, "height": 800 }],
+  "judge": {
+    "enabled": false,
+    "provider": "openai",
+    "endpoint": "http://127.0.0.1:11434/v1/chat/completions",
+    "model": "your-vision-model",
+    "maxCalls": 20,
+    "maxCost": 0
+  }
+}

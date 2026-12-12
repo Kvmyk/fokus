@@ -1,0 +1,6 @@
+{
+  "name": "@fokus/engine",
+  "private": true,
+  "type": "module",
+  "exports": "./index.ts"
+}

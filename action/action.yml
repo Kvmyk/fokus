@@ -1,0 +1,35 @@
+name: Fokus
+description: Scan a website and save accessibility results
+inputs:
+  url:
+    description: Starting URL
+    required: true
+  config:
+    description: Path to configuration in the checked out project
+    default: fokus.config.json
+  output:
+    description: Destination directory
+    default: raport
+runs:
+  using: composite
+  steps:
+    - uses: oven-sh/setup-bun@v2
+      with:
+        bun-version: 1.4.5
+    - shell: bash
+      run: |
+        cd "$GITHUB_ACTION_PATH/.."
+        bun install --frozen-lockfile
+        bun run fokus install-browser
+    - shell: bash
+      env:
+        START_URL: ${{ inputs.url }}
+        CONFIG_PATH: ${{ inputs.config }}
+        OUTPUT_DIR: ${{ inputs.output }}
+      run: bun "$GITHUB_ACTION_PATH/../packages/cli/index.ts" scan "$START_URL" --config "$CONFIG_PATH" --out "$OUTPUT_DIR"
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: fokus-report
+        path: ${{ inputs.output }}
+        if-no-files-found: error

@@ -1,0 +1,641 @@
+<!doctype html>
+<html lang="pl">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Fokus — sprawdź dostępność strony</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    :root {
+      color: #102f36;
+      background: #f4f7f6;
+      font:
+        100%/1.55 "Segoe UI",
+        system-ui,
+        sans-serif;
+      --accent: #006953;
+      --muted: #465f66;
+      --line: #cbdad7;
+    }
+    body {
+      margin: 0;
+    }
+    header,
+    main {
+      width: min(100% - 2rem, 48rem);
+      margin: auto;
+    }
+    header,
+    .brand,
+    .row,
+    button,
+    .action,
+    footer {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+    }
+    header {
+      padding: 1.55rem 0;
+      justify-content: space-between;
+    }
+    .brand {
+      font-size: 1.55rem;
+      letter-spacing: -0.05em;
+      font-weight: 750;
+    }
+    svg {
+      flex: none;
+    }
+    button,
+    input,
+    .action {
+      font: inherit;
+      border-radius: 0.65rem;
+    }
+    button,
+    .action {
+      cursor: pointer;
+      min-height: 44px;
+      background: white;
+      border: 1px solid var(--line);
+      font-size: 0.98rem;
+      font-weight: 600;
+      justify-content: center;
+      padding: 0.65rem 1rem;
+      text-decoration: none;
+      color: #183d43;
+    }
+    button:hover,
+    .action:hover {
+      background: #e8f4ef;
+      border-color: var(--accent);
+    }
+    .primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: white;
+      min-height: 3.4rem;
+      padding: 0 1.4rem;
+      white-space: nowrap;
+    }
+    .primary:hover {
+      background: #004c3b;
+    }
+    :focus-visible {
+      outline: 3px solid #2649c6;
+      outline-offset: 4px;
+    }
+    button:disabled,
+    input:disabled {
+      opacity: 0.68;
+      cursor: default;
+    }
+    .text {
+      border: none;
+      background: none;
+      color: var(--accent);
+      padding: 0.5rem 0.3rem;
+      text-decoration: underline;
+      text-underline-offset: 4px;
+    }
+    .card {
+      background: white;
+      border: 1px solid #d5e0de;
+      border-radius: 1.35rem;
+      box-shadow: 0 6px 24px #123e3710;
+      overflow: hidden;
+    }
+    .intro {
+      position: relative;
+      padding: 2.5rem 2.45rem 2rem;
+      background: #dff3ea;
+    }
+    .intro p {
+      max-width: 29rem;
+      margin: 0.75rem 0 0;
+      color: #315851;
+    }
+    h1,
+    h2,
+    h3 {
+      line-height: 1.2;
+      letter-spacing: -0.035em;
+      margin: 0;
+      text-wrap: balance;
+    }
+    h1 {
+      font-size: clamp(1.95rem, 5vw, 2.55rem);
+      max-width: 27rem;
+    }
+    h2 {
+      font-size: 1.45rem;
+    }
+    h3 {
+      font-size: 1.1rem;
+    }
+    .art {
+      position: absolute;
+      right: 2rem;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 25%;
+    }
+    form,
+    .result {
+      padding: 2rem 2.45rem;
+    }
+    label {
+      display: block;
+      font-weight: 650;
+      margin-bottom: 0.6rem;
+    }
+    .row {
+      flex-wrap: wrap;
+      gap: 0.8rem;
+    }
+    input {
+      padding: 0.75rem 1rem;
+      flex: 1;
+      min-width: 0;
+      border: 1.5px solid #738b89;
+      color: inherit;
+      background: white;
+      font-size: 1.07rem;
+      min-height: 3.4rem;
+    }
+    input::placeholder {
+      color: #627378;
+    }
+    .hint,
+    footer {
+      font-size: 0.93rem;
+      color: var(--muted);
+    }
+    .hint {
+      margin: 0.65rem 0 0;
+    }
+    #demo {
+      margin: 0.8rem 0 -0.6rem -0.3rem;
+    }
+    #message:not(:empty) {
+      border-left: 4px solid #b23820;
+      background: #fff2eb;
+      color: #832807;
+      padding: 1rem;
+      margin-top: 1rem;
+    }
+    [hidden] {
+      display: none !important;
+    }
+    #progress {
+      margin-top: 1.25rem;
+      justify-content: space-between;
+    }
+    .explain {
+      margin-top: 1.25rem;
+      color: var(--muted);
+    }
+    .explain summary {
+      cursor: pointer;
+      color: var(--accent);
+      font-weight: 600;
+      min-height: 32px;
+    }
+    .explain ol {
+      padding-left: 1.25rem;
+    }
+    .explain summary:focus-visible {
+      outline: 3px solid #2649c6;
+      outline-offset: 3px;
+    }
+    #progress span {
+      font-weight: 600;
+    }
+    #progress span:before {
+      display: inline-block;
+      content: "";
+      width: 0.9rem;
+      height: 0.9rem;
+      border: 0.2rem solid #abd7ca;
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      margin-right: 0.65rem;
+      vertical-align: -0.2rem;
+      animation: rotate 0.9s linear infinite;
+    }
+    @keyframes rotate {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #progress span:before {
+        animation: none;
+      }
+    }
+    .result {
+      margin-top: 1rem;
+    }
+    #site {
+      overflow-wrap: anywhere;
+      margin: 0.35rem 0 1.1rem;
+      color: var(--muted);
+    }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      margin: 0 0 1.3rem;
+      gap: 0.65rem;
+    }
+    .stats div {
+      background: #eef4f3;
+      padding: 0.8rem 1rem;
+      border-radius: 0.75rem;
+    }
+    .stats dt {
+      font-size: 0.91rem;
+      font-weight: 600;
+    }
+    .stats dd {
+      margin: 0;
+      font-size: 1.65rem;
+      font-weight: 700;
+    }
+    ul {
+      padding-left: 1.3rem;
+    }
+    li {
+      margin: 0.45rem 0;
+    }
+    footer {
+      align-items: flex-start;
+      padding: 1.25rem;
+    }
+    #warning {
+      background: #fff2da;
+      padding: 1rem;
+      border-radius: 0.65rem;
+    }
+    @media (max-width: 46rem) {
+      .art {
+        display: none;
+      }
+      .intro,
+      form,
+      .result {
+        padding: 1.5rem;
+      }
+    }
+    @media (max-width: 35rem) {
+      input,
+      .row > * {
+        flex-basis: 100%;
+      }
+      .stats {
+        grid-template-columns: 1fr;
+      }
+      .stats div {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0.4rem 1rem;
+      }
+      footer {
+        padding: 1rem 0;
+      }
+      .intro,
+      form,
+      .result {
+        padding: 1.25rem;
+      }
+      header {
+        flex-wrap: wrap;
+      }
+    }
+  </style>
+  <header>
+    <div class="brand">
+      <svg aria-hidden="true" width="36" height="36" viewBox="0 0 36 36">
+        <rect width="36" height="36" rx="10" fill="#006953" />
+        <path
+          d="M8 14V8h6m8 0h6v6m0 8v6h-6m-8 0H8v-6"
+          fill="none"
+          stroke="#fff"
+          stroke-width="2.4"
+          stroke-linecap="round"
+        />
+        <circle cx="18" cy="18" r="4.3" fill="#bbf596" /></svg
+      >Fokus
+    </div>
+    <button id="history">
+      <svg
+        width="20"
+        height="20"
+        aria-hidden="true"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.8"
+        stroke-linejoin="round"
+      >
+        <path d="M2 5h7l2 3h11v12H2zM2 11h20" /></svg
+      >Moje raporty
+    </button>
+  </header>
+  <main>
+    <section class="card">
+      <div class="intro">
+        <h1>Sprawdź dostępność swojej strony</h1>
+        <p>
+          Dowiedz się, co może utrudniać korzystanie ze strony osobom używającym
+          klawiatury lub czytnika ekranu.
+        </p>
+        <svg class="art" aria-hidden="true" viewBox="0 0 200 160" fill="none">
+          <circle cx="101" cy="79" r="75" fill="#c6e8d9" />
+          <g transform="rotate(-7 90 70)" stroke="#15453e" stroke-width="3">
+            <rect x="20" y="24" width="144" height="102" rx="11" fill="#FFF" />
+            <path d="M20 46h144" />
+            <path
+              d="M33 35h1m8 0h1m8 0h1"
+              stroke-width="4"
+              stroke-linecap="round"
+            />
+            <rect
+              x="35"
+              y="61"
+              width="40"
+              height="47"
+              rx="5"
+              fill="#9adbc8"
+              stroke="none"
+            />
+            <path
+              d="M88 66h54M88 78h34M88 90h51"
+              stroke-linecap="round"
+              stroke-width="5"
+            />
+          </g>
+          <circle
+            cx="140"
+            cy="108"
+            r="34"
+            fill="#b9f385"
+            stroke="#15453e"
+            stroke-width="3"
+          />
+          <path
+            d="m125 107 11 11 20-23"
+            stroke="#15453e"
+            stroke-width="5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+          <path
+            d="M174 12v18m-9-9h18M20 137v12m-6-6h12"
+            stroke="#006953"
+            stroke-width="3"
+            stroke-linecap="round"
+          />
+        </svg>
+      </div>
+      <form novalidate>
+        <label for="address">Adres strony</label>
+        <div class="row">
+          <input
+            id="address"
+            type="text"
+            inputmode="url"
+            autocomplete="off"
+            spellcheck="false"
+            maxlength="2048"
+            placeholder="np. sklep.pl"
+            aria-describedby="hint message"
+          />
+          <button id="start" class="primary">
+            Skanuj stronę
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 20 20"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              aria-hidden="true"
+            >
+              <path d="M2 10h15m-6-6 6 6-6 6" />
+            </svg>
+          </button>
+        </div>
+        <p class="hint" id="hint">
+          Sprawdzimy tylko podaną stronę. Pominiemy zasoby z innych domen.
+        </p>
+        <div role="alert" id="message"></div>
+        <button id="demo" class="text" type="button">
+          Wypróbuj na przykładzie
+        </button>
+        <div id="progress" class="row" hidden>
+          <div>
+            <span role="status" id="status"></span>
+            <div id="tab-count" class="hint"></div>
+          </div>
+          <button type="button" id="stop">Przerwij</button>
+        </div>
+        <details class="explain">
+          <summary>Jak działa skan?</summary>
+          <ol>
+            <li>
+              Fokus otwiera wpisany adres w przeglądarce w tle. Nie korzysta z
+              Twojego zalogowanego konta.
+            </li>
+            <li>
+              Sprawdza m.in. kontrast napisów, opisy zdjęć i etykiety pól. Szuka
+              też treści, która znika po powiększeniu tekstu lub zwężeniu okna.
+            </li>
+            <li>
+              Naciska Tab do 200 razy. Porównuje zrzuty, żeby ocenić, czy widać
+              aktywny element. Sprawdza też obsługę rozpoznanych okien
+              dialogowych.
+            </li>
+            <li>
+              Zapisuje raport na komputerze. Oddziela wykryte problemy od tych,
+              które trzeba jeszcze sprawdzić samodzielnie.
+            </li>
+          </ol>
+          <p>
+            Ten skan nie przechodzi przez zakupy ani nie bada pozostałych
+            podstron. Każdy adres możesz sprawdzić osobno.
+          </p>
+        </details>
+      </form>
+    </section>
+    <section class="card result" id="result" hidden aria-labelledby="heading">
+      <h2 id="heading" tabindex="-1">Wyniki skanu</h2>
+      <p id="site"></p>
+      <p id="warning" hidden>
+        Nie udało się wykonać wszystkich testów. Szczegóły znajdziesz w
+        raporcie.
+      </p>
+      <dl class="stats">
+        <div>
+          <dt>Wykryte problemy</dt>
+          <dd id="confirmed"></dd>
+        </div>
+        <div>
+          <dt>Prawdopodobne</dt>
+          <dd id="likely"></dd>
+        </div>
+        <div>
+          <dt>Do sprawdzenia</dt>
+          <dd id="needs-review"></dd>
+        </div>
+      </dl>
+      <div id="first">
+        <h3>Od czego zacząć</h3>
+        <ul id="issues"></ul>
+      </div>
+      <p id="manual"></p>
+      <div class="row">
+        <a
+          class="action primary"
+          id="report"
+          target="_blank"
+          rel="noopener noreferrer"
+          >Otwórz raport ↗</a
+        ><button id="folder">Pokaż pliki raportu</button>
+      </div>
+    </section>
+    <footer>
+      <svg
+        aria-hidden="true"
+        width="21"
+        height="22"
+        viewBox="0 0 22 22"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.7"
+      >
+        <rect x="4" y="9" width="14" height="11" rx="2" />
+        <path d="M7 9V6a4 4 0 0 1 8 0v3M11 13v3" />
+      </svg>
+      <span
+        >Wyniki i zrzuty ekranu zostają na tym komputerze. Fokus nie zmienia
+        treści strony. AI jest wyłączona.</span
+      >
+    </footer>
+  </main>
+  <script>
+    const byId = (id) => document.getElementById(id);
+    const address = byId("address");
+    const stages = {
+      loading: "Otwieram stronę…",
+      rules: "Sprawdzam treść i układ…",
+      keyboard: "Sprawdzam obsługę klawiaturą…",
+      dialogs: "Szukam okien dialogowych i sprawdzam ich obsługę…",
+      report: "Zapisuję raport…",
+    };
+    let polling, current;
+    async function request(action, data) {
+      const response = await fetch(
+        action,
+        data
+          ? {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(data),
+            }
+          : {},
+      );
+      return response.json();
+    }
+    function busy(active) {
+      for (const el of [address, byId("start"), byId("demo")])
+        el.disabled = active;
+      byId("progress").hidden = !active;
+      byId("demo").hidden = active;
+    }
+    function failed() {
+      clearTimeout(polling);
+      busy(false);
+      byId("message").textContent =
+        "Połączenie z programem zostało przerwane. Uruchom Fokus ponownie.";
+    }
+    function draw(state) {
+      clearTimeout(polling);
+      const active = !!stages[state.stage];
+      busy(active);
+      byId("message").textContent = state.error || "";
+      byId("result").hidden = !state.result;
+      if (active) {
+        if (byId("status").textContent !== stages[state.stage])
+          byId("status").textContent = stages[state.stage];
+        byId("tab-count").textContent = state.tabs
+          ? "Kroki Tab · " + state.tabs
+          : "";
+        polling = setTimeout(
+          () => request("status").then(draw).catch(failed),
+          420,
+        );
+        return;
+      }
+      if (!state.result) {
+        address.focus();
+        return;
+      }
+      const { label, id, summary, issues, partial } = state.result;
+      current = id;
+      byId("site").textContent = label;
+      byId("warning").hidden = !partial;
+      for (const key of ["confirmed", "likely", "needs-review"])
+        byId(key).textContent = summary[key];
+      byId("first").hidden = !issues.length;
+      byId("issues").replaceChildren(
+        ...issues.map((issue) => {
+          const el = document.createElement("li");
+          el.textContent = issue;
+          return el;
+        }),
+      );
+      byId("manual").textContent =
+        "Testy automatyczne nie obejmują wszystkich kryteriów. Listę do ręcznego sprawdzenia znajdziesz w raporcie.";
+      byId("report").href = "raport/" + id;
+      byId("heading").focus();
+    }
+    function start(mode) {
+      if (address.disabled) return;
+      busy(true);
+      byId("stop").disabled = false;
+      byId("stop").focus();
+      byId("result").hidden = true;
+      byId("message").textContent = "";
+      byId("status").textContent = stages.loading;
+      byId("tab-count").textContent = "";
+      request(mode, { address: address.value }).then(draw).catch(failed);
+    }
+    document.querySelector("form").onsubmit = (e) => {
+      e.preventDefault();
+      start("scan");
+    };
+    byId("demo").onclick = () => start("demo");
+    byId("stop").onclick = () => {
+      byId("stop").disabled = true;
+      request("stop", {}).catch(failed);
+    };
+    function folder(id) {
+      request("folder", { id })
+        .then((r) => {
+          if (r.error) byId("message").textContent = r.error;
+        })
+        .catch(failed);
+    }
+    byId("folder").onclick = () => folder(current);
+    byId("history").onclick = () => folder();
+    request("status")
+      .then((state) => {
+        if (!address.disabled) draw(state);
+      })
+      .catch(failed);
+    setInterval(() => request("status").catch(failed), 45000);
+  </script>
+</html>

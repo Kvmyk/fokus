@@ -1,0 +1,11 @@
+{
+  "domains": ["127.0.0.1:18764"],
+  "judge": {
+    "provider": "ollama",
+    "model": "qwen3-vl:2b",
+    "endpoint": "http://127.0.0.1:18765/api/chat",
+    "keyEnv": "FOKUS_EVAL_LOCAL_KEY",
+    "maxCalls": 16,
+    "maxCost": 0
+  }
+}

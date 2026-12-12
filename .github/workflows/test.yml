@@ -1,0 +1,40 @@
+name: Fokus tests
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  corpus:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - run: bun install --frozen-lockfile
+      - run: bun run check
+      - run: bun run schema && git diff --exit-code docs/report.schema.json
+      - run: bun run fokus install-browser
+      - run: bun test tests
+      - run: find wp-plugin -name '*.php' -exec php -l {} \;
+      - run: |
+          python3 -m http.server 18764 --bind 127.0.0.1 --directory fixtures &
+          echo "$!" > .server-pid
+      - uses: ./action
+        with:
+          url: http://127.0.0.1:18764/good.html
+          config: fokus.config.example.json
+      - run: kill "$(cat .server-pid)"
+  wordpress:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - run: bun install --frozen-lockfile && bun run fokus install-browser
+      - run: docker compose run --rm cli
+      - run: docker compose exec -T -u www-data wp sh /tests/phpunit.sh
+      - run: bun scripts/wp-flow.ts
+      - run: bun scripts/storefront.ts
+      - if: always()
+        run: docker compose down

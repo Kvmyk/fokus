@@ -1,0 +1,20 @@
+{
+  "good": [],
+  "content": ["axe:link-name", "structure:heading-level"],
+  "layout": [
+    "axe:image-alt",
+    "layout:reflow",
+    "layout:text-spacing",
+    "layout:zoom"
+  ],
+  "keyboard": [
+    "kbd:focus-trap",
+    "kbd:unreachable",
+    "kbd:focus-obscured",
+    "kbd:focus-order"
+  ],
+  "modal": ["modal:entry", "modal:containment", "modal:escape"],
+  "invisible": ["kbd:focus-visible"],
+  "cycle": ["kbd:focus-trap"],
+  "return": ["modal:return"]
+}

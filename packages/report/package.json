@@ -1,0 +1,6 @@
+{
+  "name": "@fokus/report",
+  "private": true,
+  "type": "module",
+  "exports": "./index.ts"
+}

@@ -1,0 +1,38 @@
+name: fokus-test
+services:
+  db:
+    image: mariadb:11
+    environment:
+      MARIADB_DATABASE: wp
+      MARIADB_USER: wp
+      MARIADB_PASSWORD: test-only
+      MARIADB_RANDOM_ROOT_PASSWORD: "1"
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 3s
+      timeout: 5s
+      retries: 25
+  wp:
+    image: wordpress:php8.3-apache
+    depends_on:
+      db:
+        condition: service_healthy
+    ports: ["127.0.0.1:18764:80"]
+    environment: &env
+      WORDPRESS_DB_HOST: db
+      WORDPRESS_DB_NAME: wp
+      WORDPRESS_DB_USER: wp
+      WORDPRESS_DB_PASSWORD: test-only
+    volumes: &files
+      - wordpress:/var/www/html
+      - ./wp-plugin:/var/www/html/wp-content/plugins/fokus:ro
+      - ./tests/wp:/tests:ro
+  cli:
+    image: wordpress:cli-php8.3
+    user: "33:33"
+    depends_on: [wp]
+    environment: *env
+    volumes: *files
+    entrypoint: ["sh","/tests/setup.sh"]
+volumes:
+  wordpress:

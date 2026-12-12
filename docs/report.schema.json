@@ -1,0 +1,391 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "const": "1.0"
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "ruleId": {
+            "type": "string"
+          },
+          "layer": {
+            "type": "string",
+            "enum": [
+              "rules",
+              "interact",
+              "judge"
+            ]
+          },
+          "certainty": {
+            "type": "string",
+            "enum": [
+              "confirmed",
+              "likely",
+              "needs-review"
+            ]
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "critical",
+              "serious",
+              "moderate",
+              "minor"
+            ]
+          },
+          "wcag": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "en301549": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "journeyStep": {
+            "type": "string"
+          },
+          "selector": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "content",
+              "template",
+              "plugin",
+              "script",
+              "unknown"
+            ]
+          },
+          "sourceRef": {
+            "type": "string"
+          },
+          "fixability": {
+            "type": "string",
+            "enum": [
+              "auto-content",
+              "auto-template",
+              "manual"
+            ]
+          },
+          "evidence": {
+            "type": "object",
+            "properties": {
+              "html": {
+                "type": "string"
+              },
+              "screenshot": {
+                "type": "string"
+              },
+              "focusSequence": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "selector": {
+                      "type": "string"
+                    },
+                    "role": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "rect": {
+                      "type": "object",
+                      "properties": {
+                        "width": {
+                          "type": "number"
+                        },
+                        "height": {
+                          "type": "number"
+                        },
+                        "x": {
+                          "type": "number"
+                        },
+                        "y": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "width",
+                        "height",
+                        "x",
+                        "y"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "screenshot": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "selector",
+                    "role",
+                    "name",
+                    "rect"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "note": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
+          "message": {
+            "type": "object",
+            "properties": {
+              "pl": {
+                "type": "string"
+              },
+              "en": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "pl",
+              "en"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "id",
+          "ruleId",
+          "layer",
+          "certainty",
+          "severity",
+          "wcag",
+          "en301549",
+          "url",
+          "selector",
+          "source",
+          "fixability",
+          "evidence",
+          "message"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "fixes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "findingId": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "alt-text",
+              "link-name",
+              "button-name",
+              "heading-level",
+              "form-label"
+            ]
+          },
+          "target": {
+            "type": "object",
+            "properties": {
+              "platform": {
+                "type": "string",
+                "const": "wordpress"
+              },
+              "ref": {
+                "type": "string"
+              },
+              "field": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "platform",
+              "ref",
+              "field"
+            ],
+            "additionalProperties": false
+          },
+          "before": {
+            "type": "string"
+          },
+          "after": {
+            "type": "string"
+          },
+          "rationale": {
+            "type": "string"
+          },
+          "producedBy": {
+            "type": "string",
+            "enum": [
+              "rule",
+              "judge"
+            ]
+          }
+        },
+        "required": [
+          "findingId",
+          "kind",
+          "target",
+          "before",
+          "after",
+          "rationale",
+          "producedBy"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "pages": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          },
+          "viewport": {
+            "type": "object",
+            "properties": {
+              "width": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              "height": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "width",
+              "height"
+            ],
+            "additionalProperties": false
+          },
+          "journeyStep": {
+            "type": "string"
+          },
+          "focusSequence": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "selector": {
+                  "type": "string"
+                },
+                "role": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "rect": {
+                  "type": "object",
+                  "properties": {
+                    "width": {
+                      "type": "number"
+                    },
+                    "height": {
+                      "type": "number"
+                    },
+                    "x": {
+                      "type": "number"
+                    },
+                    "y": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "width",
+                    "height",
+                    "x",
+                    "y"
+                  ],
+                  "additionalProperties": false
+                },
+                "screenshot": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "selector",
+                "role",
+                "name",
+                "rect"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "url",
+          "viewport",
+          "focusSequence"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "summary": {
+      "type": "object",
+      "properties": {
+        "confirmed": {
+          "type": "number"
+        },
+        "likely": {
+          "type": "number"
+        },
+        "needs-review": {
+          "type": "number"
+        },
+        "untested": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "confirmed",
+        "likely",
+        "needs-review",
+        "untested"
+      ],
+      "additionalProperties": false
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "findings",
+    "fixes",
+    "pages",
+    "summary",
+    "warnings"
+  ],
+  "additionalProperties": false
+}
