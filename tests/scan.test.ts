@@ -91,6 +91,14 @@ test("scan, judge, cache, diff, schema and reports", async () => {
     expect(await Bun.file(out + "/" + name + ".html").text()).toContain(
       "<main>",
     );
+  const marked = ai.findings.find((f) => f.evidence.zoom);
+  expect(marked?.evidence.overview).toBeDefined();
+  expect(await Bun.file(out + "/report.html").text()).toContain(
+    "data:image/jpeg;base64,",
+  );
+  const brief = await Bun.file(out + "/agent.md").text();
+  expect(brief).toContain(marked!.selector);
+  expect(brief).toContain(marked!.evidence.zoom!);
   const driver = await Driver.launch(c, base);
   try {
     const h = await driver.newPage({ viewport: c.viewports[0] });
@@ -179,3 +187,54 @@ test("guards, redaction, invalid model response and budget", async () => {
   expect(await p.ask("a", "b")).toBe("ok");
   await expect(p.ask("a", "b")).rejects.toThrow("budget");
 });
+
+test("an exhausted AI budget stops assessment without filler findings", async () => {
+  const limited = configSchema.parse({
+    domains: [server.url.host],
+    judge: {
+      endpoint: base + "v1",
+      model: "budget-" + server.port + "-" + Date.now(),
+      maxCalls: 2,
+    },
+  });
+  const r = await scan(base + "long.html", limited, {
+    out: ".fokus/budget",
+    judge: true,
+  });
+  expect(r.warnings.some((w) => w.includes("AI budget"))).toBe(true);
+  const judged = r.findings.filter((f) => f.layer === "judge");
+  expect(judged.length).toBe(2);
+  expect(judged.some((f) => f.message.pl.startsWith("Brak oceny AI"))).toBe(
+    false,
+  );
+}, 30000);
+test("page list from an array stays inside the allowed hosts", async () => {
+  const pause = async () => {};
+  expect(
+    await pages(base, c, ["/good.html", "layout.html", "/good.html"], pause),
+  ).toEqual([base + "good.html", base + "layout.html"]);
+  await expect(
+    pages(base, c, ["https://invalid.example/"], pause),
+  ).rejects.toThrow("Host blocked");
+  await expect(pages(base, c, [], pause)).rejects.toThrow("Empty page list");
+});
+test("scan reports each visited view", async () => {
+  const seen: string[] = [];
+  await scan(
+    base + "good.html",
+    {
+      ...c,
+      judge: undefined,
+      viewports: [
+        { width: 1280, height: 800 },
+        { width: 390, height: 844 },
+      ],
+    },
+    {
+      out: out + "-visited",
+      pages: ["/good.html"],
+      onProgress: (stage) => seen.push(stage),
+    },
+  );
+  expect(seen.filter((stage) => stage === "visited")).toHaveLength(2);
+}, 60000);

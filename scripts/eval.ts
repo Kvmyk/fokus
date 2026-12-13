@@ -1,6 +1,6 @@
 import { chromium } from "playwright-core";
 import { configSchema } from "../packages/core";
-import { Provider, assess } from "../packages/judge";
+import { Provider, assess, JudgeStop } from "../packages/judge";
 import { version } from "../packages/judge/prompts";
 import items from "../fixtures/eval.json";
 const c = configSchema.parse(
@@ -31,12 +31,18 @@ try {
       html: '<img alt="' + item.alt + '">',
       context: "Naklejka. Opis powinien podawać kształt i kolor.",
     });
-    const answer = await assess(
-      provider,
-      [c.judge.provider, c.judge.endpoint, c.judge.model].join("/"),
-      data,
-      [image.toString("base64")],
-    );
+    let answer: Awaited<ReturnType<typeof assess>> = null;
+    try {
+      answer = await assess(
+        provider,
+        [c.judge.provider, c.judge.endpoint, c.judge.model].join("/"),
+        data,
+        [image.toString("base64")],
+      );
+    } catch (e) {
+      if (!(e instanceof JudgeStop)) throw e;
+      console.error(e.message);
+    }
     console.log(
       JSON.stringify({
         alt: item.alt,

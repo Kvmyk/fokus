@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { XMLParser } from "fast-xml-parser";
 import { allowed, type Config, type Report } from "../core";
-import { Driver, throttle } from "../engine";
+import { Driver, throttle, mark } from "../engine";
 import { walk, modals, formErrors } from "../interact";
 import { rules, attribute } from "../rules";
 import { Provider, judge } from "../judge";
@@ -11,7 +11,7 @@ import { summarize, publish } from "../report";
 export async function pages(
   base: string,
   c: Config,
-  file: string | undefined,
+  file: string | string[] | undefined,
   pause: () => Promise<void>,
 ) {
   const urls = new Set<string>();
@@ -20,7 +20,8 @@ export async function pages(
     if (urls.size < c.maxPages && line.trim())
       urls.add(allowed(new URL(line.trim(), base).href, c));
   };
-  if (file !== "sitemap") {
+  if (Array.isArray(file)) file.forEach(add);
+  else if (file !== "sitemap") {
     for (const line of (await readFile(file, "utf8")).split(/\r?\n/)) add(line);
   } else {
     const queue = [new URL("/sitemap.xml", base).href],
@@ -68,12 +69,14 @@ export async function pages(
 }
 type Options = {
   out: string;
-  pages?: string;
+  /** "sitemap", a file with one address per line, or a list of addresses. */
+  pages?: string | string[];
   journey?: string;
   judge?: boolean;
   signal?: AbortSignal;
+  /** "visited" follows each page, viewport or journey step that was examined. */
   onProgress?: (
-    stage: "rules" | "keyboard" | "dialogs" | "report",
+    stage: "rules" | "keyboard" | "dialogs" | "report" | "visited",
     tabs?: number,
   ) => void;
 };
@@ -133,10 +136,24 @@ export async function scan(url: string, c: Config, opts: Options) {
           r.fixes.push(...ai.fixes);
           await attribute(h, ai.findings);
           all.push(...ai.findings);
+          if (ai.stopped)
+            r.warnings.push(
+              ai.stopped +
+                " · " +
+                ai.skipped +
+                " elementów bez oceny AI / elements without AI assessment · " +
+                current,
+            );
         }
         opts.onProgress?.("dialogs");
         const dialogs = await modals(h, (name) => blocked(name, c));
         await attribute(h, dialogs);
+        // A dialog trigger can be a link. Later journey steps expect the page they were recorded on.
+        if (journeyStep && h.page.url() !== current) await h.goto(current);
+        // Screenshots with the element marked. They are evidence only and never change a result.
+        await mark(h, [...all, ...dialogs], opts.out, journeyStep).catch((e) =>
+          console.error("Zrzuty / Screenshots · " + current + " · " + e),
+        );
         for (const f of [...all, ...dialogs])
           r.findings.push({ ...f, journeyStep });
         r.pages.push({
@@ -145,13 +162,14 @@ export async function scan(url: string, c: Config, opts: Options) {
           journeyStep,
           focusSequence: interaction.sequence,
         });
+        opts.onProgress?.("visited");
         if (journeyStep)
           await h.page.evaluate((sel) => {
             const previous = sel
-              ? document.querySelector<HTMLElement>(sel)
+              ? (window.fokusFind(sel) as HTMLElement | null)
               : null;
             if (previous) previous.focus();
-            else (document.activeElement as HTMLElement)?.blur?.();
+            else (window.fokusActive() as HTMLElement | null)?.blur?.();
           }, focused?.selector);
       }
       try {

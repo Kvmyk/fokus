@@ -1,4 +1,8 @@
-import { renderReport } from "./html";
+import { renderReport, esc } from "./html";
+import { agentBrief } from "./agent";
+export { agentBrief };
+import { guidance } from "./guidance";
+import { tokens } from "./styles";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { type Report, type Finding, reportSchema, wcagAA } from "../core";
@@ -48,16 +52,10 @@ export function diff(old: Report, current: Report) {
     warnings: current.warnings,
   };
 }
-const esc = (s: string) =>
-  s
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
 const words = {
   pl: {
     pages: "Zbadane strony i stany",
-    focus: "Kroki Tab",
+    focus: "kroki Tab",
     jump: "Przejdź do wyników",
     draft: "Szkic deklaracji dostępności do uzupełnienia przez człowieka",
     details:
@@ -72,6 +70,12 @@ const words = {
     where: "Strona i element",
     known: "Wykryte problemy i kwestie do weryfikacji",
     warn: "Ograniczenia skanu",
+    severity: {
+      critical: "wpływ krytyczny",
+      serious: "wpływ poważny",
+      moderate: "wpływ umiarkowany",
+      minor: "wpływ niewielki",
+    },
   },
   en: {
     pages: "Pages and states tested",
@@ -90,6 +94,12 @@ const words = {
     where: "Page and element",
     known: "Detected issues and items for review",
     warn: "Scan limitations",
+    severity: {
+      critical: "critical impact",
+      serious: "serious impact",
+      moderate: "moderate impact",
+      minor: "minor impact",
+    },
   },
 };
 type Lang = keyof typeof words;
@@ -99,24 +109,29 @@ function declaration(r: Report, lang: Lang) {
   const rows = r.findings.map(
     (
       f,
-    ) => `<tr><th scope="row">${esc(f.message[lang])}<br><code>${esc(f.ruleId)}</code><br>${l[f.certainty]} · ${f.severity}</th>
+    ) => `<tr><th scope="row">${esc(f.message[lang])}<br><code>${esc(f.ruleId)}</code><br>${l[f.certainty]}, ${l.severity[f.severity]}</th>
  <td>${esc(f.url)} <code>${esc(f.selector)}</code> ${esc(f.journeyStep ?? "")}<br>${esc(f.sourceRef ?? f.source)}</td>
  <td>${esc(f.wcag.join(", "))}<br>${esc(f.en301549.join(", "))}</td>
 </tr>`,
   );
+  const counts = (["confirmed", "likely", "needs-review"] as const)
+    .map((k) => l[k] + ": " + r.summary[k])
+    .join(", ");
   return `<!doctype html><html lang="${lang}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title>
- <style>body{font:1.05rem/1.6 system-ui;color:#172444;max-width:80rem;margin:auto;padding:3vw}h1{border-bottom:4px solid #006753}table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{text-align:left;vertical-align:top;padding:.65rem;border:1px solid #587187;overflow-wrap:anywhere}thead{background:#172444;color:white}img{max-width:100%}tr:nth-child(even){background:#eff7f5}code{font-size:.94em}div{overflow:auto}div:focus{outline:3px solid #006753}@media(max-width:50rem){table{min-width:45rem}}</style>
+ <style>${tokens}main{width:min(100% - 2.5rem,72rem);margin:auto;padding:2rem 0 3rem}h1{font-size:clamp(2rem,4.5vw,2.75rem);padding-bottom:.6rem;border-bottom:4px solid var(--ink)}h2{font-size:1.5rem;margin-top:2rem}p,ul,details{margin-top:.75rem;max-width:52rem}table{width:100%;border-collapse:collapse;table-layout:fixed;background:var(--surface)}th,td{text-align:left;vertical-align:top;padding:.65rem;border:1px solid var(--rule);overflow-wrap:anywhere}thead th{background:var(--ink);color:#fff}tbody tr:nth-child(even){background:var(--paper)}img{max-width:100%}code{font-size:.875rem}.scroll{overflow:auto;margin-top:1rem}@media(max-width:50rem){table{min-width:45rem}}</style>
  <main><h1>${title}</h1><p>${l.details} ${l.summary}</p>
- <a href="#issues">${l.jump}</a>
+ <p><a href="#issues">${l.jump}</a></p>
  <details><summary>${l.pages} (${r.pages.length})</summary>
- <ol>${r.pages.map((p) => "<li>" + esc(p.url) + " · " + p.viewport.width + " × " + p.viewport.height + " · " + l.focus + " " + p.focusSequence.length + " " + esc(p.journeyStep ?? "") + "</li>").join("")}</ol>
+ <ol>${r.pages.map((p) => "<li>" + esc(p.url) + ", " + p.viewport.width + " × " + p.viewport.height + ", " + l.focus + ": " + p.focusSequence.length + (p.journeyStep ? ", " + esc(p.journeyStep) : "") + "</li>").join("")}</ol>
  </details>
- <p>${(["confirmed", "likely", "needs-review"] as const).map((k) => l[k] + " " + r.summary[k]).join(" · ")}</p>
+ <p>${counts}</p>
  ${r.warnings.length ? "<h2>" + l.warn + "</h2><ul>" + r.warnings.map((x) => "<li>" + esc(x) + "</li>").join("") + "</ul>" : ""}
  <h2>${l.manual}</h2><p>${r.summary.untested.join(", ")}</p>
- <h2 id="issues">${l.known}</h2><div tabindex="0" role="region" aria-labelledby="issues"><table><thead><tr><th scope="col">${l.issue}</th><th scope="col">${l.where}</th><th scope="col">WCAG / EN 301 549</th></tr></thead><tbody>${rows.join("")}</tbody></table></div></main></html>`;
+ <h2 id="issues">${l.known}</h2><div class="scroll" tabindex="0" role="region" aria-labelledby="issues"><table><thead><tr><th scope="col">${l.issue}</th><th scope="col">${l.where}</th><th scope="col">WCAG / EN 301 549</th></tr></thead><tbody>${rows.join("")}</tbody></table></div></main></html>`;
 }
 export function sarif(r: Report, lang: Lang) {
+  const rules = new Map<string, Finding>();
+  for (const f of r.findings) if (!rules.has(f.ruleId)) rules.set(f.ruleId, f);
   return {
     $schema: "https://json.schemastore.org/sarif-2.1.0.json",
     version: "2.1.0",
@@ -125,9 +140,17 @@ export function sarif(r: Report, lang: Lang) {
         tool: {
           driver: {
             name: "Fokus",
-            rules: [...new Set(r.findings.map((f) => f.ruleId))].map((id) => ({
-              id,
-            })),
+            rules: [...rules.values()].map((f) => {
+              const [title, advice] = guidance(f, lang);
+              return {
+                id: f.ruleId,
+                shortDescription: { text: title },
+                help: { text: advice },
+                properties: {
+                  tags: ["accessibility", ...f.wcag.map((c) => "WCAG " + c)],
+                },
+              };
+            }),
           },
         },
         results: r.findings.map((f) => ({
@@ -139,13 +162,17 @@ export function sarif(r: Report, lang: Lang) {
                 ? "warning"
                 : "note",
           message: {
-            text: f.message[lang] + " · " + f.selector + " · " + f.url,
+            text: f.message[lang] + " (" + f.selector + ", " + f.url + ")",
           },
           partialFingerprints: { fokusId: f.id },
           locations: [
             { physicalLocation: { artifactLocation: { uri: f.url } } },
           ],
-          properties: { wcag: f.wcag, en301549: f.en301549 },
+          properties: {
+            certainty: f.certainty,
+            wcag: f.wcag,
+            en301549: f.en301549,
+          },
         })),
       },
     ],
@@ -157,6 +184,7 @@ export async function publish(r: Report, out: string, lang: Lang) {
   await save("report.json", JSON.stringify(r, null, 2));
   await save("report.sarif", JSON.stringify(sarif(r, lang), null, 2));
   await save("report.html", await renderReport(r, out, lang));
+  await save("agent.md", agentBrief(r, lang));
   for (const language of ["pl", "en"] as const)
     await save("declaration-" + language + ".html", declaration(r, language));
 }

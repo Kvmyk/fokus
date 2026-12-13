@@ -10,6 +10,8 @@ import { setTimeout as delay } from "node:timers/promises";
 
 type Options = { viewport: { width: number; height: number }; locale?: string };
 type Rect = ElementInfo["rect"];
+/** Focused element. `frame` marks focus that moved into an embedded frame. */
+export type Focus = ElementInfo & { frame?: boolean };
 export interface BrowserDriver {
   newPage(opts: Options): Promise<PageHandle>;
   close(): Promise<void>;
@@ -18,34 +20,61 @@ export interface PageHandle {
   goto(url: string): Promise<void>;
   evaluate<T>(fn: string | ((arg: any) => T), arg?: any): Promise<Awaited<T>>;
   pressKey(key: string): Promise<void>;
-  focusedElement(): Promise<ElementInfo | null>;
+  focusedElement(): Promise<Focus | null>;
   axTree(): Promise<{ nodes: any[] }>;
   screenshot(opts?: { clip?: Rect }): Promise<Uint8Array>;
+  /** JPEG of a viewport area. A scale above 1 renders more detail, not larger pixels. */
+  capture(clip: Rect, scale?: number, quality?: number): Promise<Uint8Array>;
   close(): Promise<void>;
 }
 
 declare global {
   interface Window {
+    /** Stable CSS path. Parts inside open shadow roots are joined with " >>> ". */
     fokusSelector: (e: Element) => string;
+    /** Resolves a path produced by fokusSelector or an axe target. */
+    fokusFind: (selector: string) => Element | null;
+    /** Focused element, followed into open shadow roots. */
+    fokusActive: () => Element | null;
   }
 }
 export function selectors() {
-  window.fokusSelector = (el) => {
+  const path = (el: Element): string => {
+    const root = el.getRootNode() as Document | ShadowRoot;
     const parts: string[] = [];
     for (let e: Element | null = el; e; e = e.parentElement) {
-      if (
-        e.id &&
-        document.querySelectorAll("#" + CSS.escape(e.id)).length === 1
-      ) {
+      if (e.id && root.querySelectorAll("#" + CSS.escape(e.id)).length === 1) {
         parts.unshift("#" + CSS.escape(e.id));
         break;
       }
-      const n = e.parentElement
-        ? Array.from(e.parentElement.children).indexOf(e) + 1
-        : 1;
+      const siblings = (e.parentElement ?? (e.parentNode as ParentNode | null))
+        ?.children;
+      const n = siblings ? Array.from(siblings).indexOf(e) + 1 : 1;
       parts.unshift(e.localName + ":nth-child(" + n + ")");
     }
-    return parts.join(" > ");
+    const own = parts.join(" > ");
+    return root instanceof ShadowRoot ? path(root.host) + " >>> " + own : own;
+  };
+  window.fokusSelector = path;
+  window.fokusFind = (selector) => {
+    let scope: Document | ShadowRoot | null = document;
+    let found: Element | null = null;
+    try {
+      for (const part of selector.split(" >>> ")) {
+        if (!scope) return null;
+        found = scope.querySelector(part);
+        if (!found) return null;
+        scope = found.shadowRoot;
+      }
+    } catch {
+      return null;
+    }
+    return found;
+  };
+  window.fokusActive = () => {
+    let e = document.activeElement;
+    while (e?.shadowRoot?.activeElement) e = e.shadowRoot.activeElement;
+    return e;
   };
 }
 
@@ -58,6 +87,12 @@ export function throttle(rate: number) {
     await delay(slot - now);
   };
 }
+
+const outside = (host: string) =>
+  Error(
+    "Przekierowanie poza dozwolone domeny / Redirect to a host outside the allowed list: " +
+      host,
+  );
 
 export class Driver implements BrowserDriver {
   private token = process.env.FOKUS_TOKEN;
@@ -83,8 +118,16 @@ export class Driver implements BrowserDriver {
   }
   private async route(route: Route, h: Handle) {
     const req = route.request();
+    const main =
+      req.isNavigationRequest() && req.frame() === h.page.mainFrame();
     try {
-      const u = new URL(allowed(req.url(), this.config));
+      let u: URL;
+      try {
+        u = new URL(allowed(req.url(), this.config));
+      } catch (e) {
+        if (main) h.blocked = new URL(req.url()).host;
+        throw e;
+      }
       const data = req.postData() ?? "";
       const cart =
         h.cart &&
@@ -108,12 +151,7 @@ export class Driver implements BrowserDriver {
       delete headers["x-fokus-session"];
       if (this.session && u.origin === this.origin && req.isNavigationRequest())
         headers["x-fokus-session"] = this.session;
-      if (
-        this.token &&
-        req.isNavigationRequest() &&
-        u.origin === this.origin &&
-        req.frame() === h.page.mainFrame()
-      ) {
+      if (this.token && main && u.origin === this.origin) {
         headers["x-fokus-token"] = this.token;
         this.token = undefined;
       }
@@ -129,8 +167,15 @@ export class Driver implements BrowserDriver {
           response.status() >= 300 &&
           response.status() < 400 &&
           clean.location
-        )
-          allowed(new URL(clean.location, u).href, this.config);
+        ) {
+          const target = new URL(clean.location, u);
+          try {
+            allowed(target.href, this.config);
+          } catch (e) {
+            if (main) h.blocked = target.host;
+            throw e;
+          }
+        }
         if (headers["x-fokus-token"] && clean["x-fokus-session"])
           this.session = clean["x-fokus-session"];
         delete clean["x-fokus-session"];
@@ -171,6 +216,8 @@ export class Driver implements BrowserDriver {
 
 export class Handle implements PageHandle {
   cart = false;
+  /** Host of the last main-frame navigation stopped by the domain list. */
+  blocked?: string;
   constructor(
     readonly page: Page,
     readonly cdp: CDPSession,
@@ -181,7 +228,12 @@ export class Handle implements PageHandle {
     await this.page
       .waitForLoadState("networkidle", { timeout: 3000 })
       .catch(() => {});
-    allowed(this.page.url(), this.config);
+    try {
+      allowed(this.page.url(), this.config);
+    } catch (e) {
+      if (this.blocked) throw outside(this.blocked);
+      throw e;
+    }
     await this.page.evaluate(async () => {
       await document.fonts.ready;
       await new Promise<void>((resolve) => {
@@ -207,10 +259,17 @@ export class Handle implements PageHandle {
     });
   }
   async goto(url: string) {
-    const response = await this.page.goto(allowed(url, this.config), {
-      waitUntil: "domcontentloaded",
-      timeout: 30000,
-    });
+    this.blocked = undefined;
+    let response;
+    try {
+      response = await this.page.goto(allowed(url, this.config), {
+        waitUntil: "domcontentloaded",
+        timeout: 30000,
+      });
+    } catch (e) {
+      if (this.blocked) throw outside(this.blocked);
+      throw e;
+    }
     if (response && !response.ok())
       throw Error("HTTP " + response.status() + " " + url);
     await this.stable();
@@ -224,9 +283,9 @@ export class Handle implements PageHandle {
   axTree() {
     return this.cdp.send("Accessibility.getFullAXTree");
   }
-  async focusedElement(): Promise<ElementInfo | null> {
+  async focusedElement(): Promise<Focus | null> {
     const info = await this.page.evaluate(() => {
-      const e = document.activeElement;
+      const e = window.fokusActive();
       if (!e || e === document.body || e === document.documentElement)
         return null;
       const { x, y, width, height } = e.getBoundingClientRect();
@@ -235,11 +294,12 @@ export class Handle implements PageHandle {
         rect: { x, y, width, height },
         role: e.getAttribute("role") ?? e.localName,
         name: e.getAttribute("aria-label") ?? "",
+        frame: /^(iframe|frame|object|embed)$/.test(e.localName),
       };
     });
     if (!info) return null;
     const { result } = await this.cdp.send("Runtime.evaluate", {
-      expression: "document.activeElement",
+      expression: "window.fokusActive()",
     });
     if (result.objectId) {
       try {
@@ -264,7 +324,18 @@ export class Handle implements PageHandle {
       caret: "hide",
     });
   }
+  async capture(clip: Rect, scale = 1, quality = 80) {
+    // The protocol takes document coordinates.
+    const scroll = await this.page.evaluate(() => [scrollX, scrollY]);
+    const { data } = await this.cdp.send("Page.captureScreenshot", {
+      format: "jpeg",
+      quality,
+      clip: { ...clip, x: clip.x + scroll[0], y: clip.y + scroll[1], scale },
+    });
+    return Buffer.from(data, "base64");
+  }
   close() {
     return this.page.context().close();
   }
 }
+export { mark, markLimit } from "./marks";

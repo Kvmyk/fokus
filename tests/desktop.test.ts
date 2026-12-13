@@ -1,8 +1,15 @@
 import { test, expect } from "bun:test";
 import { desktop, address } from "../packages/desktop/server";
 import { chromium } from "playwright-core";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import axe from "axe-core";
+import {
+  panelStatePath,
+  serverConfigPath,
+  type Os,
+} from "../packages/platform";
+import { realTools } from "../packages/mcp/install";
 
 test("desktop normalizes domains and rejects malformed or unsafe addresses", () => {
   expect(address(" sklep.pl/kontakt ").href).toBe("https://sklep.pl/kontakt");
@@ -108,3 +115,117 @@ test("desktop scan from the keyboard, report, demo, limits and cancellation", as
     await server.close();
   }
 }, 45000);
+
+async function wcag(page: import("playwright-core").Page) {
+  await page.evaluate(axe.source);
+  return page.evaluate(async () =>
+    (
+      await window.axe.run({
+        runOnly: {
+          type: "tag",
+          values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"],
+        },
+      })
+    ).violations.map((v) => [v.id, v.nodes[0].html]),
+  );
+}
+
+test("assistants card connects detected harnesses from the keyboard", async () => {
+  const top = resolve(".fokus/desktop-assistants");
+  rmSync(top, { recursive: true, force: true });
+  const home = join(top, "Jan Łukasz");
+  mkdirSync(join(home, ".cursor"), { recursive: true });
+  const program = join(top, "fokus-source");
+  writeFileSync(program, "program");
+  const os: Os = {
+    platform: process.platform,
+    home,
+    env: {
+      HOME: home,
+      USERPROFILE: home,
+      APPDATA: join(home, "AppData", "Roaming"),
+      LOCALAPPDATA: join(home, "AppData", "Local"),
+      XDG_DATA_HOME: join(home, ".local", "share"),
+      XDG_CONFIG_HOME: join(home, ".config"),
+      PATH: "",
+    },
+  };
+  const cursorFile = join(home, ".cursor", "mcp.json");
+  const server = desktop({
+    root: join(top, "raporty"),
+    openFolder: () => {},
+    assistants: {
+      os,
+      tools: realTools(os),
+      source: { kind: "binary", path: program },
+    },
+  });
+  const plain = desktop({ root: join(top, "raporty"), openFolder: () => {} });
+  const browser = await chromium.launch({
+    executablePath: process.env.FOKUS_BROWSER,
+  });
+  try {
+    const page = await browser.newPage();
+    await page.goto(plain.url.href);
+    await page.getByRole("heading", { name: "Sprawdź, jak stronę" }).waitFor();
+    expect(await page.locator("#assistants-open").isHidden()).toBe(true);
+    expect((await fetch(new URL("asystenci", plain.url))).status).toBe(404);
+
+    await page.goto(server.url.href);
+    await page.getByRole("heading", { name: "Asystenci AI" }).waitFor();
+    const cursor = page.getByRole("checkbox", { name: "Cursor" });
+    expect(await cursor.isChecked()).toBe(true);
+    const field = page.getByLabel("Sklepy, które asystent może skanować");
+    await field.fill("a b");
+    await field.press("Tab");
+    await page.keyboard.press("Enter");
+    await page.getByRole("alert").filter({ hasText: "Wpisz adres" }).waitFor();
+    await field.fill("sklep.pl");
+    await page.getByRole("button", { name: "Podłącz Fokusa" }).click();
+    await page
+      .locator("#assistant-result")
+      .filter({ hasText: "Cursor: podłączono" })
+      .waitFor();
+    expect(
+      JSON.parse(readFileSync(cursorFile, "utf8")).mcpServers.fokus.command,
+    ).toContain("Jan Łukasz");
+    expect(
+      JSON.parse(readFileSync(serverConfigPath(os), "utf8")).domains,
+    ).toContain("www.sklep.pl");
+    expect(
+      await page.getByRole("button", { name: "Zamknij" }).isVisible(),
+    ).toBe(true);
+    expect(await wcag(page)).toEqual([]);
+    await page.setViewportSize({ width: 320, height: 780 });
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(320);
+
+    await page.reload();
+    await page.locator("#assistants-open").waitFor();
+    expect(await page.locator("#assistants").isHidden()).toBe(true);
+    await page.getByRole("button", { name: "Podłącz asystentów AI" }).click();
+    await page.locator("#assistants").waitFor();
+    expect(await field.inputValue()).toContain("www.sklep.pl");
+    expect(await page.evaluate(() => document.activeElement?.id)).toBe(
+      "assistants-title",
+    );
+
+    writeFileSync(panelStatePath(os), "{}");
+    await page.reload();
+    await page.getByRole("heading", { name: "Asystenci AI" }).waitFor();
+    await page.getByRole("button", { name: "Nie teraz" }).click();
+    expect(await page.locator("#assistants").isHidden()).toBe(true);
+    expect(await page.evaluate(() => document.activeElement?.id)).toBe(
+      "assistants-open",
+    );
+    await page.waitForLoadState("networkidle");
+    expect(
+      JSON.parse(readFileSync(panelStatePath(os), "utf8")).assistants,
+    ).toBe("dismissed");
+  } finally {
+    await browser.close();
+    await server.close();
+    await plain.close();
+  }
+}, 60000);

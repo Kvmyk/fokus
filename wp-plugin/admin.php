@@ -13,8 +13,8 @@ function form_start($action,$upload=false) {
     wp_nonce_field('fokus_'.$action,'_fokus_'.$action,false);
     echo '<input type="hidden" name="fokus_action" value="'.esc_attr($action).'">';
 }
-function button($pl,$en,$name='submit',$value='1') {
-    echo '<button class="button button-primary" name="'.esc_attr($name).'" value="'.esc_attr($value).'">'.esc_html(tr($pl,$en)).'</button>';
+function button($pl,$en,$name='submit',$value='1',$described='') {
+    echo '<button class="button button-primary" name="'.esc_attr($name).'" value="'.esc_attr($value).'"'.($described?' aria-describedby="'.esc_attr($described).'"':'').'>'.esc_html(tr($pl,$en)).'</button>';
 }
 function process_request() {
     $action=sanitize_key($_POST['fokus_action']??'');
@@ -48,9 +48,13 @@ function panel() {
     if (isset($_POST['fokus_action'])) {
         try {
             $message=process_request();
-            echo '<p role="status">'.esc_html($message).'</p>';
+            echo '<div class="notice notice-success"><p role="status">'.esc_html($message).'</p>';
+            if (sanitize_key($_POST['fokus_action'])==='token') {
+                echo '<p>'.esc_html(tr('Token jest ważny 10 minut i działa raz. Ustaw go w zmiennej środowiskowej FOKUS_TOKEN przed uruchomieniem skanu.','The token is valid for 10 minutes and works once. Set it in the FOKUS_TOKEN environment variable before you start the scan.')).'</p>';
+            }
+            echo '</div>';
         } catch (\Throwable $e) {
-            echo '<p role="alert">'.esc_html(tr('Nie ukończono operacji. Sprawdź dziennik. ','Operation incomplete. Check the log. ').$e->getMessage()).'</p>';
+            echo '<div class="notice notice-error"><p role="alert">'.esc_html(tr('Nie ukończono operacji. Sprawdź dziennik. ','Operation incomplete. Check the log. ').$e->getMessage()).'</p></div>';
         }
     }
     echo '<h2>'.esc_html(tr('Skan i import','Scan and import')).'</h2>';
@@ -85,12 +89,20 @@ function panel() {
         if ($r['fixes']) {
             form_start('approve');
             echo '<input type="hidden" name="digest" value="'.esc_attr(hash('sha256',serialize($r))).'">';
+            $kinds=[
+                'alt-text'=>tr('Tekst alternatywny obrazu','Image alternative text'),
+                'link-name'=>tr('Nazwa linku','Link name'),
+                'button-name'=>tr('Nazwa przycisku','Button name'),
+                'heading-level'=>tr('Poziom nagłówka','Heading level'),
+                'form-label'=>tr('Etykieta pola','Field label'),
+            ];
             foreach ($r['fixes'] as $i=>$fix) {
-                echo '<fieldset><legend>'.esc_html($fix['target']['ref'].' · '.$fix['kind']).'</legend><p>'.esc_html($fix['rationale']).'</p>';
-                echo '<label><input type="checkbox" name="selected[]" value="'.(int)$i.'">'.esc_html(tr('Zaznacz','Select')).'</label>';
+                $legend='fokus-fix-'.(int)$i;
+                echo '<fieldset><legend id="'.esc_attr($legend).'">'.esc_html(($kinds[$fix['kind']]??$fix['kind']).' ('.$fix['target']['ref'].')').'</legend><p>'.esc_html($fix['rationale']).'</p>';
+                echo '<label><input type="checkbox" name="selected[]" value="'.(int)$i.'" aria-describedby="'.esc_attr($legend).'">'.esc_html(tr('Zaznacz do zatwierdzenia','Select for approval')).'</label>';
                 echo '<p>'.esc_html(tr('Przed','Before')).' <code>'.esc_html($fix['before']).'</code></p>';
                 echo '<p><label>'.esc_html(tr('Po','After')).' <textarea class="large-text" name="after['.(int)$i.']">'.esc_textarea($fix['after']).'</textarea></label></p>';
-                button('Zatwierdź zmianę','Approve change','one',(string)$i);
+                button('Zatwierdź zmianę','Approve change','one',(string)$i,$legend);
                 echo '</fieldset><hr>';
             }
             button('Zatwierdź zaznaczone','Approve selected');

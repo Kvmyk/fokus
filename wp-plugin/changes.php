@@ -62,12 +62,28 @@ function target($fix,$url) {
 function value($id,$field) {
     return $field==='_wp_attachment_image_alt' ? (string)get_post_meta($id,$field,true) : (string)get_post_field($field,$id,'raw');
 }
+/**
+ * Keeps the block editor's heading level in step with the changed HTML.
+ * Without it the editor reports the heading block as invalid.
+ */
+function heading_block($head,$level) {
+    if (!preg_match('~<!--\s+wp:heading(\s+(\{.*?\}))?\s+-->(\s*)$~sD',$head,$b,PREG_OFFSET_CAPTURE)) return $head;
+    $json=$b[2][1]>=0 ? $b[2][0] : '';
+    if (preg_match('~"level":[1-6]~',$json)) {
+        $json=preg_replace('~"level":[1-6]~','"level":'.$level,$json,1);
+    } elseif ($level!==2) {
+        $json=$json==='' || $json==='{}' ? '{"level":'.$level.'}' : '{"level":'.$level.','.substr($json,1);
+    }
+    return substr($head,0,$b[0][1]).'<!-- wp:heading '.($json!==''?$json.' ':'').'-->'.$b[3][0];
+}
 function replace_content($kind,$current,$before,$after) {
     check($before!=='' && substr_count($current,$before)===1);
     if ($kind==='heading-level') {
         check(preg_match('~^<h([1-6])([^>]*)>(.*?)</h\\1>$~sD',$before,$m));
         check(preg_match('~^<h([1-6])~',$after,$n));
         check($after==='<h'.$n[1].$m[2].'>'.$m[3].'</h'.$n[1].'>');
+        $at=strpos($current,$before);
+        return heading_block(substr($current,0,$at),(int)$n[1]).$after.substr($current,$at+strlen($before));
     } else {
         check(preg_match('~^(<a(?: [^>]*)?>)\\s*</a>$~sD',$before,$m));
         check(str_starts_with($after,$m[1]) && str_ends_with($after,'</a>'));

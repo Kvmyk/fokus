@@ -76,6 +76,10 @@ const finding = z
     evidence: z.object({
       html: str.optional(),
       screenshot: str.optional(),
+      /** The whole viewport, reduced, with the element marked. */
+      overview: str.optional(),
+      /** The marked element enlarged. */
+      zoom: str.optional(),
       focusSequence: z.array(element).optional(),
       note: str.optional(),
     }),
@@ -159,6 +163,14 @@ export function make(
     evidence: {},
     ...extra,
   };
+}
+/** Removes form values, email addresses and phone numbers before HTML leaves the scanner. */
+export function redact(s: string) {
+  return s
+    .replace(/<(textarea|select)\b[^>]*>[\s\S]*?<\/\1>/gi, "[field]")
+    .replace(/\svalue\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "")
+    .replace(/[\w.+%-]+@[\w.-]+\.[a-z]{2,}/gi, "[email]")
+    .replace(/\+?\d[\d ().-]{6,}\d/g, "[phone]");
 }
 export const protectedPath = (url: string) =>
   /\/(cart|checkout|my-account|koszyk|kasa|zamowienie|moje-konto|konto|order-pay)(\/|$)/i.test(

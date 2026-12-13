@@ -2,334 +2,514 @@
 <html lang="pl">
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>Fokus — sprawdź dostępność strony</title>
+  <title>Fokus: sprawdź, jak stronę obsługuje klawiatura</title>
   <style>
-    * {
-      box-sizing: border-box;
-    }
     :root {
-      color: #102f36;
-      background: #f4f7f6;
+      --paper: #f3f5f8;
+      --surface: #ffffff;
+      --ink: #14243b;
+      --muted: #4b5b70;
+      --rule: #cdd5df;
+      --signal: #ffd43b;
+      --confirmed: #b42318;
+      --likely: #8a5300;
+      --review: #1f57a3;
+      --display:
+        Bahnschrift, "DIN Alternate", "Segoe UI", system-ui, sans-serif;
+      color: var(--ink);
+      background: var(--paper);
       font:
-        100%/1.55 "Segoe UI",
+        1rem/1.55 "Segoe UI",
         system-ui,
+        -apple-system,
+        "Helvetica Neue",
+        Arial,
         sans-serif;
-      --accent: #006953;
-      --muted: #465f66;
-      --line: #cbdad7;
+    }
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
     }
     body {
       margin: 0;
     }
-    header,
-    main {
-      width: min(100% - 2rem, 48rem);
-      margin: auto;
+    [hidden] {
+      display: none !important;
     }
-    header,
-    .brand,
-    .row,
-    button,
-    .action,
-    footer {
+    /* The two-tone focus ring is the one bold element: Fokus shows the focus it asks for. */
+    :focus-visible {
+      outline: 3px solid var(--ink);
+      outline-offset: 4px;
+      box-shadow: 0 0 0 4px var(--signal);
+    }
+    .shell {
+      width: min(100% - 2.5rem, 46rem);
+      margin: 0 auto;
+    }
+    header.shell {
       display: flex;
       align-items: center;
-      gap: 0.65rem;
-    }
-    header {
-      padding: 1.55rem 0;
       justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+      padding: 1.5rem 0 1.25rem;
     }
     .brand {
-      font-size: 1.55rem;
-      letter-spacing: -0.05em;
-      font-weight: 750;
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      font: 600 1.5rem/1 var(--display);
+      font-stretch: 87.5%;
     }
-    svg {
+    .brand svg {
       flex: none;
     }
     button,
     input,
     .action {
       font: inherit;
-      border-radius: 0.65rem;
+      color: inherit;
     }
     button,
     .action {
-      cursor: pointer;
-      min-height: 44px;
-      background: white;
-      border: 1px solid var(--line);
-      font-size: 0.98rem;
-      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
       justify-content: center;
-      padding: 0.65rem 1rem;
+      gap: 0.55rem;
+      min-height: 2.75rem;
+      padding: 0.55rem 1.05rem;
+      border: 1.5px solid var(--ink);
+      border-radius: 0.375rem;
+      background: var(--surface);
+      font-weight: 600;
       text-decoration: none;
-      color: #183d43;
+      cursor: pointer;
     }
     button:hover,
     .action:hover {
-      background: #e8f4ef;
-      border-color: var(--accent);
+      background: #e7ecf2;
     }
     .primary {
-      background: var(--accent);
-      border-color: var(--accent);
-      color: white;
-      min-height: 3.4rem;
-      padding: 0 1.4rem;
-      white-space: nowrap;
+      background: var(--ink);
+      color: #fff;
     }
     .primary:hover {
-      background: #004c3b;
+      background: #23395a;
     }
-    :focus-visible {
-      outline: 3px solid #2649c6;
-      outline-offset: 4px;
-    }
-    button:disabled,
-    input:disabled {
-      opacity: 0.68;
+    button:disabled {
+      opacity: 0.6;
       cursor: default;
     }
     .text {
-      border: none;
+      min-height: 2.75rem;
+      padding: 0.35rem 0;
+      border: 0;
       background: none;
-      color: var(--accent);
-      padding: 0.5rem 0.3rem;
       text-decoration: underline;
-      text-underline-offset: 4px;
+      text-underline-offset: 0.25em;
     }
-    .card {
-      background: white;
-      border: 1px solid #d5e0de;
-      border-radius: 1.35rem;
-      box-shadow: 0 6px 24px #123e3710;
-      overflow: hidden;
+    .text:hover {
+      background: none;
+      text-decoration-thickness: 2px;
     }
-    .intro {
-      position: relative;
-      padding: 2.5rem 2.45rem 2rem;
-      background: #dff3ea;
+    main {
+      background: var(--surface);
+      border: 1px solid var(--rule);
+      border-radius: 0.5rem;
     }
-    .intro p {
-      max-width: 29rem;
-      margin: 0.75rem 0 0;
-      color: #315851;
+    .start,
+    .result,
+    .assistants {
+      padding: 2.25rem 2.5rem;
     }
     h1,
     h2,
     h3 {
-      line-height: 1.2;
-      letter-spacing: -0.035em;
       margin: 0;
+      font-family: var(--display);
+      font-stretch: 87.5%;
+      font-weight: 600;
+      line-height: 1.12;
       text-wrap: balance;
     }
     h1 {
-      font-size: clamp(1.95rem, 5vw, 2.55rem);
-      max-width: 27rem;
+      font-size: clamp(2.25rem, 6vw, 3rem);
+      max-width: 19ch;
     }
     h2 {
-      font-size: 1.45rem;
+      font-size: 1.5rem;
     }
     h3 {
-      font-size: 1.1rem;
+      font-size: 1.125rem;
+      margin-top: 1.75rem;
     }
-    .art {
-      position: absolute;
-      right: 2rem;
-      top: 50%;
-      transform: translateY(-50%);
-      width: 25%;
+    p {
+      margin: 0;
     }
-    form,
-    .result {
-      padding: 2rem 2.45rem;
+    .lead {
+      margin-top: 0.85rem;
+      max-width: 36rem;
+      color: var(--muted);
+      font-size: 1.125rem;
+    }
+    form {
+      margin-top: 2rem;
     }
     label {
       display: block;
-      font-weight: 650;
-      margin-bottom: 0.6rem;
+      font-weight: 600;
+      margin-bottom: 0.5rem;
     }
     .row {
+      display: flex;
       flex-wrap: wrap;
-      gap: 0.8rem;
+      gap: 0.75rem;
     }
     input {
-      padding: 0.75rem 1rem;
-      flex: 1;
+      flex: 1 1 16rem;
       min-width: 0;
-      border: 1.5px solid #738b89;
-      color: inherit;
-      background: white;
-      font-size: 1.07rem;
-      min-height: 3.4rem;
+      min-height: 3.25rem;
+      padding: 0.7rem 0.95rem;
+      border: 1.5px solid #6a7a8e;
+      border-radius: 0.375rem;
+      background: var(--surface);
+      font-size: 1.125rem;
     }
     input::placeholder {
-      color: #627378;
+      color: #66768a;
     }
-    .hint,
-    footer {
-      font-size: 0.93rem;
-      color: var(--muted);
+    form .primary {
+      min-height: 3.25rem;
+      padding-inline: 1.4rem;
     }
     .hint {
-      margin: 0.65rem 0 0;
+      margin-top: 0.6rem;
+      color: var(--muted);
+      font-size: 0.9375rem;
+      max-width: 36rem;
+    }
+    #message:not(:empty),
+    #assistant-message:not(:empty) {
+      margin-top: 1rem;
+      padding: 0.85rem 1rem;
+      border-left: 4px solid var(--confirmed);
+      background: #fdecea;
+      color: #8c1d13;
     }
     #demo {
-      margin: 0.8rem 0 -0.6rem -0.3rem;
+      margin-top: 0.75rem;
     }
-    #message:not(:empty) {
-      border-left: 4px solid #b23820;
-      background: #fff2eb;
-      color: #832807;
-      padding: 1rem;
-      margin-top: 1rem;
-    }
-    [hidden] {
-      display: none !important;
-    }
+    /* Progress: the stages of one scan, in order. */
     #progress {
-      margin-top: 1.25rem;
-      justify-content: space-between;
+      margin-top: 1.75rem;
+      padding-top: 1.5rem;
+      border-top: 1px solid var(--rule);
     }
-    .explain {
-      margin-top: 1.25rem;
+    #status {
+      font-weight: 600;
+    }
+    #tab-count {
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+    .steps {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem 1rem;
+      list-style: none;
+      margin: 1rem 0 1.25rem;
+      padding: 0;
+      counter-reset: step;
+      color: var(--muted);
+      font-size: 0.9375rem;
+    }
+    .steps li {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      counter-increment: step;
+    }
+    .steps li::before {
+      content: counter(step);
+      display: grid;
+      place-items: center;
+      width: 1.6rem;
+      height: 1.6rem;
+      border: 1.5px solid currentColor;
+      border-radius: 50%;
+      font: 600 0.875rem/1 var(--display);
+    }
+    .steps .done {
+      color: var(--ink);
+    }
+    .steps .done::before {
+      background: var(--ink);
+      border-color: var(--ink);
+      color: #fff;
+    }
+    .steps [aria-current] {
+      color: var(--ink);
+      font-weight: 600;
+    }
+    .steps [aria-current]::before {
+      border: 3px solid var(--ink);
+      box-shadow: 0 0 0 3px var(--signal);
+    }
+    details {
+      margin-top: 1.5rem;
       color: var(--muted);
     }
-    .explain summary {
-      cursor: pointer;
-      color: var(--accent);
+    summary {
+      width: fit-content;
+      padding: 0.6rem 0;
+      color: var(--ink);
       font-weight: 600;
-      min-height: 32px;
+      cursor: pointer;
     }
-    .explain ol {
+    details ol {
+      margin: 0.25rem 0 0.75rem;
       padding-left: 1.25rem;
     }
-    .explain summary:focus-visible {
-      outline: 3px solid #2649c6;
-      outline-offset: 3px;
+    details li + li {
+      margin-top: 0.4rem;
     }
-    #progress span {
-      font-weight: 600;
-    }
-    #progress span:before {
-      display: inline-block;
-      content: "";
-      width: 0.9rem;
-      height: 0.9rem;
-      border: 0.2rem solid #abd7ca;
-      border-top-color: var(--accent);
-      border-radius: 50%;
-      margin-right: 0.65rem;
-      vertical-align: -0.2rem;
-      animation: rotate 0.9s linear infinite;
-    }
-    @keyframes rotate {
-      to {
-        transform: rotate(360deg);
-      }
-    }
-    @media (prefers-reduced-motion: reduce) {
-      #progress span:before {
-        animation: none;
-      }
-    }
-    .result {
-      margin-top: 1rem;
+    .result,
+    .assistants {
+      border-top: 1px solid var(--rule);
     }
     #site {
-      overflow-wrap: anywhere;
-      margin: 0.35rem 0 1.1rem;
+      margin-top: 0.3rem;
       color: var(--muted);
+      overflow-wrap: anywhere;
     }
+    #warning {
+      margin-top: 1rem;
+      padding: 0.85rem 1rem;
+      border-left: 4px solid var(--likely);
+      background: #fff1d6;
+    }
+    /* Certainty scale: fill level shows how sure the scanner is. */
     .stats {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      margin: 0 0 1.3rem;
-      gap: 0.65rem;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      margin: 1.5rem 0 0;
+      border: 1px solid var(--rule);
+      border-radius: 0.375rem;
     }
     .stats div {
-      background: #eef4f3;
-      padding: 0.8rem 1rem;
-      border-radius: 0.75rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+      padding: 0.9rem 1rem;
+    }
+    .stats div + div {
+      border-left: 1px solid var(--rule);
     }
     .stats dt {
-      font-size: 0.91rem;
-      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      font-size: 0.9375rem;
     }
     .stats dd {
       margin: 0;
-      font-size: 1.65rem;
-      font-weight: 700;
+      font: 600 2.25rem/1 var(--display);
+      font-variant-numeric: tabular-nums;
     }
-    ul {
-      padding-left: 1.3rem;
+    .glyph {
+      flex: none;
     }
-    li {
-      margin: 0.45rem 0;
+    .c-confirmed {
+      color: var(--confirmed);
     }
-    footer {
+    .c-likely {
+      color: var(--likely);
+    }
+    .c-review {
+      color: var(--review);
+    }
+    #issues {
+      margin: 0.6rem 0 0;
+      padding-left: 1.2rem;
+    }
+    #issues li + li {
+      margin-top: 0.6rem;
+    }
+    #issues strong {
+      display: block;
+    }
+    #manual {
+      margin-top: 1.5rem;
+      color: var(--muted);
+    }
+    .result .row,
+    .assistants .row {
+      margin-top: 1.5rem;
+    }
+    /* Assistants: connecting Fokus to the AI programs found on this computer. */
+    .assistants .lead {
+      font-size: 1rem;
+    }
+    .notice {
+      margin-top: 1rem;
+      padding: 0.85rem 1rem;
+      border-left: 4px solid var(--likely);
+      background: #fff1d6;
+    }
+    .assistants fieldset {
+      min-width: 0;
+      margin: 1.5rem 0 0;
+      padding: 0;
+      border: 0;
+    }
+    .assistants legend {
+      padding: 0;
+      margin-bottom: 0.35rem;
+      font-weight: 600;
+    }
+    .choices {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0 1.5rem;
+    }
+    .choice {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      min-height: 2.75rem;
+      margin: 0;
+      font-weight: 400;
+      cursor: pointer;
+    }
+    .choice input {
+      flex: none;
+      width: 1.25rem;
+      height: 1.25rem;
+      min-height: 0;
+      margin: 0;
+      padding: 0;
+      accent-color: var(--ink);
+    }
+    .assistants .field {
+      margin-top: 1.25rem;
+    }
+    #assistant-domains {
+      width: 100%;
+    }
+    #assistant-result {
+      margin: 1.25rem 0 0;
+      padding-left: 1.2rem;
+    }
+    #assistant-result:empty {
+      display: none;
+    }
+    #assistant-result li + li {
+      margin-top: 0.6rem;
+    }
+    #assistant-result p {
+      margin-top: 0.4rem;
+      color: var(--muted);
+      overflow-wrap: anywhere;
+    }
+    #assistant-result pre {
+      margin: 0.4rem 0 0;
+      padding: 0.75rem;
+      border: 1px solid var(--rule);
+      border-radius: 0.375rem;
+      background: var(--paper);
+      font-size: 0.875rem;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    .sr {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    footer.shell {
+      padding: 1.25rem 0 2.5rem;
+      color: var(--muted);
+      font-size: 0.9375rem;
+    }
+    .privacy {
+      display: flex;
+      gap: 0.6rem;
       align-items: flex-start;
-      padding: 1.25rem;
     }
-    #warning {
-      background: #fff2da;
-      padding: 1rem;
-      border-radius: 0.65rem;
+    #assistants-open {
+      margin-top: 0.4rem;
+      color: var(--ink);
     }
-    @media (max-width: 46rem) {
-      .art {
-        display: none;
-      }
-      .intro,
-      form,
-      .result {
-        padding: 1.5rem;
+    footer svg {
+      flex: none;
+      margin-top: 0.15rem;
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .steps [aria-current]::before {
+        transition: box-shadow 0.2s;
       }
     }
-    @media (max-width: 35rem) {
-      input,
-      .row > * {
-        flex-basis: 100%;
+    @media (max-width: 40rem) {
+      .start,
+      .result,
+      .assistants {
+        padding: 1.5rem 1.25rem;
+      }
+      .shell {
+        width: min(100% - 1.5rem, 46rem);
+      }
+      form .primary,
+      .result .row > *,
+      .assistants .row > * {
+        flex: 1 1 100%;
       }
       .stats {
         grid-template-columns: 1fr;
       }
       .stats div {
-        display: flex;
-        align-items: center;
+        flex-direction: row;
         justify-content: space-between;
-        padding: 0.4rem 1rem;
+        align-items: center;
       }
-      footer {
-        padding: 1rem 0;
+      .stats div + div {
+        border-left: 0;
+        border-top: 1px solid var(--rule);
       }
-      .intro,
-      form,
-      .result {
-        padding: 1.25rem;
-      }
-      header {
-        flex-wrap: wrap;
+      .stats dd {
+        font-size: 1.75rem;
       }
     }
   </style>
-  <header>
+  <header class="shell">
     <div class="brand">
       <svg aria-hidden="true" width="36" height="36" viewBox="0 0 36 36">
-        <rect width="36" height="36" rx="10" fill="#006953" />
+        <rect width="36" height="36" rx="7" fill="#14243b" />
+        <rect
+          x="4.5"
+          y="4.5"
+          width="27"
+          height="27"
+          rx="4"
+          fill="none"
+          stroke="#ffd43b"
+          stroke-width="2"
+        />
         <path
-          d="M8 14V8h6m8 0h6v6m0 8v6h-6m-8 0H8v-6"
+          d="M10 18h13m-4.5-4.5L23 18l-4.5 4.5M26.5 12.5v11"
           fill="none"
           stroke="#fff"
           stroke-width="2.4"
           stroke-linecap="round"
+          stroke-linejoin="round"
         />
-        <circle cx="18" cy="18" r="4.3" fill="#bbf596" /></svg
-      >Fokus
+      </svg>
+      Fokus
     </div>
-    <button id="history">
+    <button id="history" type="button">
       <svg
         width="20"
         height="20"
@@ -344,62 +524,14 @@
       >Moje raporty
     </button>
   </header>
-  <main>
-    <section class="card">
-      <div class="intro">
-        <h1>Sprawdź dostępność swojej strony</h1>
-        <p>
-          Dowiedz się, co może utrudniać korzystanie ze strony osobom używającym
-          klawiatury lub czytnika ekranu.
-        </p>
-        <svg class="art" aria-hidden="true" viewBox="0 0 200 160" fill="none">
-          <circle cx="101" cy="79" r="75" fill="#c6e8d9" />
-          <g transform="rotate(-7 90 70)" stroke="#15453e" stroke-width="3">
-            <rect x="20" y="24" width="144" height="102" rx="11" fill="#FFF" />
-            <path d="M20 46h144" />
-            <path
-              d="M33 35h1m8 0h1m8 0h1"
-              stroke-width="4"
-              stroke-linecap="round"
-            />
-            <rect
-              x="35"
-              y="61"
-              width="40"
-              height="47"
-              rx="5"
-              fill="#9adbc8"
-              stroke="none"
-            />
-            <path
-              d="M88 66h54M88 78h34M88 90h51"
-              stroke-linecap="round"
-              stroke-width="5"
-            />
-          </g>
-          <circle
-            cx="140"
-            cy="108"
-            r="34"
-            fill="#b9f385"
-            stroke="#15453e"
-            stroke-width="3"
-          />
-          <path
-            d="m125 107 11 11 20-23"
-            stroke="#15453e"
-            stroke-width="5"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          />
-          <path
-            d="M174 12v18m-9-9h18M20 137v12m-6-6h12"
-            stroke="#006953"
-            stroke-width="3"
-            stroke-linecap="round"
-          />
-        </svg>
-      </div>
+  <main class="shell">
+    <section class="start" aria-labelledby="title">
+      <h1 id="title">Sprawdź, jak stronę obsługuje klawiatura</h1>
+      <p class="lead">
+        Fokus otworzy stronę w tle i przejdzie po niej klawiszem Tab, tak jak
+        osoba, która nie używa myszy. Sprawdzi też kontrast, opisy obrazów i
+        układ po powiększeniu tekstu.
+      </p>
       <form novalidate>
         <label for="address">Adres strony</label>
         <div class="row">
@@ -410,67 +542,60 @@
             autocomplete="off"
             spellcheck="false"
             maxlength="2048"
-            placeholder="np. sklep.pl"
+            placeholder="np. sklep.pl/produkt"
             aria-describedby="hint message"
           />
-          <button id="start" class="primary">
-            Skanuj stronę
-            <svg
-              width="20"
-              height="20"
-              viewBox="0 0 20 20"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              aria-hidden="true"
-            >
-              <path d="M2 10h15m-6-6 6 6-6 6" />
-            </svg>
-          </button>
+          <button id="start" class="primary">Skanuj stronę</button>
         </div>
         <p class="hint" id="hint">
-          Sprawdzimy tylko podaną stronę. Pominiemy zasoby z innych domen.
+          Sprawdzimy jedną podstronę. Zasoby z innych domen pominiemy, więc
+          wygląd strony może się nieco różnić.
         </p>
         <div role="alert" id="message"></div>
         <button id="demo" class="text" type="button">
           Wypróbuj na przykładzie
         </button>
-        <div id="progress" class="row" hidden>
-          <div>
-            <span role="status" id="status"></span>
-            <div id="tab-count" class="hint"></div>
-          </div>
+        <div id="progress" hidden>
+          <p><span role="status" id="status"></span></p>
+          <ol class="steps" id="steps">
+            <li data-stage="loading">Otwarcie strony</li>
+            <li data-stage="rules">Treść i układ</li>
+            <li data-stage="keyboard">Klawiatura</li>
+            <li data-stage="dialogs">Okna dialogowe</li>
+            <li data-stage="report">Raport</li>
+          </ol>
+          <p id="tab-count"></p>
           <button type="button" id="stop">Przerwij</button>
         </div>
-        <details class="explain">
+        <details>
           <summary>Jak działa skan?</summary>
           <ol>
             <li>
-              Fokus otwiera wpisany adres w przeglądarce w tle. Nie korzysta z
+              Fokus otwiera adres w osobnej przeglądarce w tle. Nie korzysta z
               Twojego zalogowanego konta.
             </li>
             <li>
-              Sprawdza m.in. kontrast napisów, opisy zdjęć i etykiety pól. Szuka
-              też treści, która znika po powiększeniu tekstu lub zwężeniu okna.
+              Sprawdza kontrast napisów, opisy zdjęć i etykiety pól. Szuka
+              treści, która znika po zwężeniu okna albo powiększeniu tekstu.
             </li>
             <li>
               Naciska Tab do 200 razy. Porównuje zrzuty, żeby ocenić, czy widać
-              aktywny element. Sprawdza też obsługę rozpoznanych okien
-              dialogowych.
+              aktywny element. Otwiera rozpoznane okna dialogowe i sprawdza, czy
+              da się je zamknąć klawiszem Escape.
             </li>
             <li>
-              Zapisuje raport na komputerze. Oddziela wykryte problemy od tych,
-              które trzeba jeszcze sprawdzić samodzielnie.
+              Zapisuje raport na tym komputerze i oddziela wykryte problemy od
+              tych, które trzeba sprawdzić samodzielnie.
             </li>
           </ol>
           <p>
-            Ten skan nie przechodzi przez zakupy ani nie bada pozostałych
-            podstron. Każdy adres możesz sprawdzić osobno.
+            Skan nie przechodzi przez zakupy i nie bada pozostałych podstron.
+            Każdy adres możesz sprawdzić osobno.
           </p>
         </details>
       </form>
     </section>
-    <section class="card result" id="result" hidden aria-labelledby="heading">
+    <section class="result" id="result" hidden aria-labelledby="heading">
       <h2 id="heading" tabindex="-1">Wyniki skanu</h2>
       <p id="site"></p>
       <p id="warning" hidden>
@@ -479,15 +604,63 @@
       </p>
       <dl class="stats">
         <div>
-          <dt>Wykryte problemy</dt>
+          <dt>
+            <svg
+              class="glyph c-confirmed"
+              aria-hidden="true"
+              width="14"
+              height="14"
+              viewBox="0 0 14 14"
+            >
+              <circle cx="7" cy="7" r="6" fill="currentColor" />
+            </svg>
+            Wykryte problemy
+          </dt>
           <dd id="confirmed"></dd>
         </div>
         <div>
-          <dt>Prawdopodobne</dt>
+          <dt>
+            <svg
+              class="glyph c-likely"
+              aria-hidden="true"
+              width="14"
+              height="14"
+              viewBox="0 0 14 14"
+            >
+              <circle
+                cx="7"
+                cy="7"
+                r="5.25"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+              />
+              <path d="M7 1.75a5.25 5.25 0 0 1 0 10.5z" fill="currentColor" />
+            </svg>
+            Prawdopodobne
+          </dt>
           <dd id="likely"></dd>
         </div>
         <div>
-          <dt>Do sprawdzenia</dt>
+          <dt>
+            <svg
+              class="glyph c-review"
+              aria-hidden="true"
+              width="14"
+              height="14"
+              viewBox="0 0 14 14"
+            >
+              <circle
+                cx="7"
+                cy="7"
+                r="5.25"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+              />
+            </svg>
+            Do sprawdzenia
+          </dt>
           <dd id="needs-review"></dd>
         </div>
       </dl>
@@ -495,22 +668,78 @@
         <h3>Od czego zacząć</h3>
         <ul id="issues"></ul>
       </div>
-      <p id="manual"></p>
+      <p id="manual">
+        Testy automatyczne obejmują tylko część kryteriów. Listę do ręcznego
+        sprawdzenia znajdziesz w raporcie. W plikach raportu jest też agent.md:
+        lista poprawek dla asystenta AI, który zmienia kod strony.
+      </p>
       <div class="row">
         <a
           class="action primary"
           id="report"
           target="_blank"
           rel="noopener noreferrer"
-          >Otwórz raport ↗</a
-        ><button id="folder">Pokaż pliki raportu</button>
+          >Otwórz raport<span class="sr"> (w nowej karcie)</span></a
+        ><button id="folder" type="button">Pokaż pliki raportu</button>
       </div>
     </section>
-    <footer>
+    <section
+      class="assistants"
+      id="assistants"
+      hidden
+      aria-labelledby="assistants-title"
+    >
+      <h2 id="assistants-title" tabindex="-1">Asystenci AI</h2>
+      <p class="lead">
+        Fokus może działać w Twoich asystentach AI, np. Claude Code albo Cursor.
+        Asystent sam uruchamia skan, czyta wyniki ze zrzutami i sprawdza
+        poprawki w kodzie.
+      </p>
+      <p class="notice" id="assistant-unavailable" hidden>
+        Brak pliku fokus.exe obok Fokus-Start.exe. Pobierz pełny pakiet Fokusa.
+      </p>
+      <p class="notice" id="assistant-none" hidden>
+        Nie znaleziono asystenta AI na tym komputerze. Fokus działa z Claude
+        Code, Codex, VS Code, Cursor, Claude Desktop i Gemini CLI.
+      </p>
+      <fieldset id="assistant-list">
+        <legend>Wykryte programy</legend>
+        <div class="choices" id="assistant-choices"></div>
+      </fieldset>
+      <div class="field">
+        <label for="assistant-domains"
+          >Sklepy, które asystent może skanować</label
+        >
+        <input
+          id="assistant-domains"
+          type="text"
+          autocomplete="off"
+          spellcheck="false"
+          maxlength="2048"
+          aria-describedby="assistant-hint assistant-message"
+        />
+        <p class="hint" id="assistant-hint">
+          Oddziel przecinkami, np. sklep.pl, localhost:8080. Inne adresy
+          asystent otworzy dopiero po Twojej zgodzie.
+        </p>
+      </div>
+      <div role="alert" id="assistant-message"></div>
+      <div class="row">
+        <button id="assistant-connect" class="primary" type="button">
+          Podłącz Fokusa</button
+        ><button id="assistant-later" class="text" type="button">
+          Nie teraz
+        </button>
+      </div>
+      <ul id="assistant-result" aria-live="polite"></ul>
+    </section>
+  </main>
+  <footer class="shell">
+    <p class="privacy">
       <svg
         aria-hidden="true"
-        width="21"
-        height="22"
+        width="20"
+        height="20"
         viewBox="0 0 22 22"
         fill="none"
         stroke="currentColor"
@@ -523,8 +752,11 @@
         >Wyniki i zrzuty ekranu zostają na tym komputerze. Fokus nie zmienia
         treści strony. AI jest wyłączona.</span
       >
-    </footer>
-  </main>
+    </p>
+    <button id="assistants-open" class="text" type="button" hidden>
+      Podłącz asystentów AI
+    </button>
+  </footer>
   <script>
     const byId = (id) => document.getElementById(id);
     const address = byId("address");
@@ -535,6 +767,13 @@
       dialogs: "Szukam okien dialogowych i sprawdzam ich obsługę…",
       report: "Zapisuję raport…",
     };
+    const order = Object.keys(stages);
+    const tabWords = (n) =>
+      n === 1
+        ? "krok"
+        : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14)
+          ? "kroki"
+          : "kroków";
     let polling, current;
     async function request(action, data) {
       const response = await fetch(
@@ -555,6 +794,15 @@
       byId("progress").hidden = !active;
       byId("demo").hidden = active;
     }
+    function step(stage) {
+      const index = order.indexOf(stage);
+      for (const li of byId("steps").children) {
+        const position = order.indexOf(li.dataset.stage);
+        li.classList.toggle("done", position < index);
+        if (position === index) li.setAttribute("aria-current", "step");
+        else li.removeAttribute("aria-current");
+      }
+    }
     function failed() {
       clearTimeout(polling);
       busy(false);
@@ -570,8 +818,9 @@
       if (active) {
         if (byId("status").textContent !== stages[state.stage])
           byId("status").textContent = stages[state.stage];
+        step(state.stage);
         byId("tab-count").textContent = state.tabs
-          ? "Kroki Tab · " + state.tabs
+          ? state.tabs + " " + tabWords(state.tabs) + " Tab"
           : "";
         polling = setTimeout(
           () => request("status").then(draw).catch(failed),
@@ -591,20 +840,21 @@
         byId(key).textContent = summary[key];
       byId("first").hidden = !issues.length;
       byId("issues").replaceChildren(
-        ...issues.map((issue) => {
-          const el = document.createElement("li");
-          el.textContent = issue;
-          return el;
+        ...issues.map(([title, advice]) => {
+          const item = document.createElement("li");
+          const strong = document.createElement("strong");
+          strong.textContent = title;
+          item.append(strong, advice);
+          return item;
         }),
       );
-      byId("manual").textContent =
-        "Testy automatyczne nie obejmują wszystkich kryteriów. Listę do ręcznego sprawdzenia znajdziesz w raporcie.";
       byId("report").href = "raport/" + id;
       byId("heading").focus();
     }
     function start(mode) {
       if (address.disabled) return;
       busy(true);
+      step("loading");
       byId("stop").disabled = false;
       byId("stop").focus();
       byId("result").hidden = true;
@@ -637,5 +887,118 @@
       })
       .catch(failed);
     setInterval(() => request("status").catch(failed), 45000);
+
+    // AI assistants: the card offers to connect the programs found on this computer.
+    const card = byId("assistants");
+    const choices = byId("assistant-choices");
+    const later = byId("assistant-later");
+    let assistants;
+    let connected = false;
+    async function loadAssistants() {
+      const response = await fetch("asystenci");
+      if (!response.ok) return;
+      assistants = await response.json();
+      choices.replaceChildren(
+        ...assistants.harnesses.map(({ id, name }) => {
+          const label = document.createElement("label");
+          const box = document.createElement("input");
+          label.className = "choice";
+          box.type = "checkbox";
+          box.value = id;
+          box.checked = true;
+          label.append(box, name);
+          return label;
+        }),
+      );
+      byId("assistant-domains").value = assistants.domains.join(", ");
+      byId("assistant-message").textContent = "";
+      byId("assistant-result").replaceChildren();
+      later.textContent = "Nie teraz";
+      byId("assistants-open").hidden = false;
+    }
+    function showAssistants(focus) {
+      const { available, harnesses } = assistants;
+      card.hidden = false;
+      byId("assistant-unavailable").hidden = available;
+      byId("assistant-none").hidden = !available || harnesses.length > 0;
+      byId("assistant-list").hidden = !harnesses.length;
+      byId("assistant-connect").disabled = !available || !harnesses.length;
+      if (focus) byId("assistants-title").focus();
+    }
+    const sentence = (text) => {
+      const plain = text.split(" / ")[0].trim();
+      return (
+        plain.charAt(0).toUpperCase() +
+        plain.slice(1) +
+        (/[.!?]$/.test(plain) ? "" : ".")
+      );
+    };
+    const said = { connected: "podłączono", updated: "zaktualizowano" };
+    function outcome(o) {
+      const item = document.createElement("li");
+      item.textContent =
+        o.name +
+        ": " +
+        (said[o.status] || "pominięto") +
+        ". " +
+        sentence(o.detail);
+      if (o.snippet) {
+        // The sentence above says what to do; a file entry also needs the file.
+        const pre = document.createElement("pre");
+        pre.textContent = o.snippet;
+        if (o.file) {
+          const where = document.createElement("p");
+          where.textContent = "Dodaj ten wpis do pliku " + o.file + ":";
+          item.append(where);
+        }
+        item.append(pre);
+      }
+      return item;
+    }
+    byId("assistant-connect").onclick = async () => {
+      const button = byId("assistant-connect");
+      const message = byId("assistant-message");
+      message.textContent = "";
+      byId("assistant-result").replaceChildren();
+      button.disabled = true;
+      try {
+        const answer = await request("asystenci", {
+          harnesses: [...choices.querySelectorAll("input:checked")].map(
+            (box) => box.value,
+          ),
+          domains: byId("assistant-domains").value,
+        });
+        if (answer.error) {
+          message.textContent = answer.error;
+          return;
+        }
+        connected = true;
+        later.textContent = "Zamknij";
+        byId("assistant-result").replaceChildren(
+          ...answer.outcomes.map(outcome),
+        );
+      } catch {
+        message.textContent =
+          "Połączenie z programem zostało przerwane. Uruchom Fokus ponownie.";
+      } finally {
+        button.disabled = false;
+      }
+    };
+    later.onclick = () => {
+      card.hidden = true;
+      byId("assistants-open").focus();
+      if (!connected && assistants.state !== "connected")
+        request("asystenci/ukryj", {}).catch(() => {});
+    };
+    byId("assistants-open").onclick = async () => {
+      if (card.hidden) await loadAssistants().catch(() => {});
+      showAssistants(true);
+    };
+    loadAssistants()
+      .then(() => {
+        if (assistants?.state === "new" && assistants.harnesses.length)
+          showAssistants(false);
+      })
+      .catch(() => {});
   </script>
 </html>

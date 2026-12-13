@@ -123,6 +123,16 @@ const tips: Record<string, Record<Language, Tip>> = {
       "Press Tab through the page and check whether it is clear how to continue after the jump.",
     ],
   },
+  "form:error": {
+    pl: [
+      "Błąd w formularzu trudno zauważyć lub zrozumieć",
+      'Wyślij formularz z pustym albo błędnym polem. Komunikat powinien być powiązany z polem atrybutem aria-describedby, pole oznaczone jako aria-invalid="true", a błąd ogłoszony, np. przez przeniesienie fokusu do pola albo w regionie aria-live. Treść powinna mówić, jak poprawić błąd.',
+    ],
+    en: [
+      "Form error is hard to notice or understand",
+      'Submit the form with an empty or invalid field. The message should be linked to the field with aria-describedby, the field marked aria-invalid="true" and the error announced, for example by moving focus to the field or through an aria-live region. The text should say how to fix the error.',
+    ],
+  },
   "kbd:focus-obscured": {
     pl: [
       "Pasek może zasłaniać aktywny element",

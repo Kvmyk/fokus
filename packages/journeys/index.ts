@@ -106,10 +106,19 @@ const forbidden = [
   "zamów i",
   "submit order",
 ];
+const normalize = (s: string) =>
+  s.normalize("NFKC").toLowerCase().replace(/\s+/g, " ");
+const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/**
+ * A blocked phrase must start a word, so "pay" stops "Pay now" and "PayPal"
+ * but not "Display". Separators such as "_" and "-" count as word breaks.
+ */
 export function blocked(name: string, config: Config) {
-  const clean = name.toLowerCase().normalize("NFKC").replace(/\s+/g, " ");
-  return [...forbidden, ...config.blockedNames].some((s) =>
-    clean.includes(s.toLowerCase()),
+  const clean = normalize(name);
+  return [...forbidden, ...config.blockedNames].some((phrase) =>
+    new RegExp("(?<![\\p{L}\\p{N}])" + escape(normalize(phrase)), "u").test(
+      clean,
+    ),
   );
 }
 async function locate(page: Page, t: z.infer<typeof target>) {

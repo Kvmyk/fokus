@@ -6,23 +6,28 @@
   "workspaces": [
     "packages/*"
   ],
+  "engines": {
+    "bun": ">=1.4.5"
+  },
   "bin": {
     "fokus": "packages/cli/index.ts"
   },
   "scripts": {
     "fokus": "bun packages/cli/index.ts",
     "desktop": "bun packages/desktop/index.ts",
+    "build:cli": "bun build packages/cli/index.ts --compile --outfile dist/fokus",
     "build:desktop": "bun build packages/desktop/index.ts --compile --windows-hide-console --no-compile-autoload-dotenv --no-compile-autoload-bunfig --outfile dist/Fokus-Start.exe",
     "check": "tsc --noEmit",
     "test": "bun test tests",
     "schema": "bun scripts/schema.ts"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "axe-core": "^4.10.3",
+    "fast-xml-parser": "^5.3.0",
     "playwright-core": "^1.56.0",
     "pngjs": "^7.0.0",
-    "zod": "^4.1.0",
-    "fast-xml-parser": "^5.3.0"
+    "zod": "^4.1.0"
   },
   "devDependencies": {
     "@types/node": "^22",

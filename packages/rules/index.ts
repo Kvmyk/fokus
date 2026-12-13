@@ -69,8 +69,17 @@ export async function rules(h: Handle) {
       }
   }
   const view = page.viewportSize()!;
+  // Responsive scripts react to resize on the next frames.
+  const frames = () =>
+    page.evaluate(
+      () =>
+        new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        ),
+    );
   try {
     await page.setViewportSize({ ...view, width: 320 });
+    await frames();
     const wide = await page.evaluate(() =>
       [document.documentElement, ...document.querySelectorAll("body *")]
         .filter((e) => {
@@ -92,6 +101,7 @@ export async function rules(h: Handle) {
       );
   } finally {
     await page.setViewportSize(view);
+    await frames();
   }
   const clipped = await page.evaluate(() => {
     const nodes = Array.from(
@@ -151,7 +161,14 @@ export async function rules(h: Handle) {
     );
   const headings = await page.evaluate(() => {
     let previous = 0;
-    return [...document.querySelectorAll("h1,h2,h3,h4,h5,h6")].flatMap((e) => {
+    // Hidden headings are not part of the outline that assistive technology reads.
+    const shown = [...document.querySelectorAll("h1,h2,h3,h4,h5,h6")].filter(
+      (e) =>
+        e.getClientRects().length &&
+        getComputedStyle(e).visibility !== "hidden" &&
+        !e.closest("[aria-hidden=true],[hidden]"),
+    );
+    return shown.flatMap((e) => {
       const level = Number(e.localName[1]),
         expected = previous + 1;
       previous = level;
@@ -180,12 +197,7 @@ export async function attribute(h: Handle, findings: Finding[]) {
   const data = await h.page.evaluate(
     (selectors) =>
       selectors.map((sel) => {
-        let e: Element | null;
-        try {
-          e = document.querySelector(sel);
-        } catch {
-          return null;
-        }
+        const e = window.fokusFind(sel);
         if (!e) return null;
         const slug =
           e instanceof HTMLAnchorElement && /^https?:$/.test(e.protocol)

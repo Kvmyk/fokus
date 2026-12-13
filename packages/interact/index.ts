@@ -25,6 +25,12 @@ export function changed(a: Buffer, b: Buffer) {
   return false;
 }
 
+/** Composite widgets move focus with arrow keys, so only one member is a Tab stop. */
+const composite =
+  "[role=tablist],[role=menu],[role=menubar],[role=radiogroup],[role=listbox],[role=tree],[role=treegrid],[role=grid],[role=toolbar]";
+/** Tab presses allowed inside one embedded frame before reporting a likely trap. */
+const frameLimit = 50;
+
 async function candidates(h: Handle) {
   const tree = await h.axTree();
   const ids = tree.nodes
@@ -59,33 +65,54 @@ async function candidates(h: Handle) {
     }
   }
   await h.cdp.send("Runtime.releaseObjectGroup", { objectGroup: "candidates" });
-  return h.page.evaluate((ax) => {
-    const set = new Set(ax);
-    return [...document.querySelectorAll<HTMLElement>("body *")].flatMap(
-      (e) => {
-        if (
-          !e.getClientRects().length ||
-          e.matches(":disabled,[aria-disabled=true]") ||
-          e.closest("[inert]") ||
-          getComputedStyle(e).visibility !== "visible"
-        )
-          return [];
-        const sel = window.fokusSelector(e);
-        const pointer =
-          getComputedStyle(e).cursor === "pointer" &&
-          getComputedStyle(e.parentElement!).cursor !== "pointer";
-        if (
-          !set.has(sel) &&
-          !e.matches(
-            "a[href],button,input,select,textarea,[onclick],[role=button]",
-          ) &&
-          (!pointer || e.closest("label,a,button"))
-        )
-          return [];
-        return [{ sel, tab: e.tabIndex >= 0 }];
-      },
-    );
-  }, ax);
+  return h.page.evaluate(
+    ({ ax, composite }) => {
+      const set = new Set(ax);
+      return [...document.querySelectorAll<HTMLElement>("body *")].flatMap(
+        (e) => {
+          // aria-hidden marks a deliberately hidden copy, e.g. a native select replaced by a custom widget.
+          if (
+            !e.getClientRects().length ||
+            e.matches(":disabled,[aria-disabled=true]") ||
+            e.closest("[inert],[aria-hidden=true]") ||
+            getComputedStyle(e).visibility !== "visible"
+          )
+            return [];
+          const sel = window.fokusSelector(e);
+          const pointer =
+            getComputedStyle(e).cursor === "pointer" &&
+            getComputedStyle(e.parentElement!).cursor !== "pointer";
+          if (
+            !set.has(sel) &&
+            !e.matches(
+              "a[href],button,input,select,textarea,[onclick],[role=button]",
+            ) &&
+            (!pointer || e.closest("label,a,button"))
+          )
+            return [];
+          // Radio buttons with one name and members of a composite widget share a single Tab stop.
+          const widget = e.parentElement?.closest(composite);
+          const group =
+            e instanceof HTMLInputElement && e.type === "radio" && e.name
+              ? "radio:" +
+                (e.form ? window.fokusSelector(e.form) : "") +
+                ":" +
+                e.name
+              : widget
+                ? "widget:" + window.fokusSelector(widget)
+                : "";
+          // A part of a focusable control is reached together with that control.
+          const host = e.parentElement?.closest<HTMLElement>(
+            "a[href],button,input,select,textarea,summary,[tabindex]",
+          );
+          const owner =
+            host && host.tabIndex >= 0 ? window.fokusSelector(host) : "";
+          return [{ sel, tab: e.tabIndex >= 0, group, owner }];
+        },
+      );
+    },
+    { ax, composite },
+  );
 }
 
 export async function walk(
@@ -100,7 +127,13 @@ export async function walk(
   const findings: Finding[] = [],
     sequence: ElementInfo[] = [];
   const controls = await candidates(h),
-    seen = new Set<string>();
+    seen = new Set<string>(),
+    seenGroups = new Set<string>();
+  const groupOf = new Map(controls.map((c) => [c.sel, c.group]));
+  const skipped = (c: (typeof controls)[number]) =>
+    seen.has(c.sel) ||
+    (!!c.group && seenGroups.has(c.group)) ||
+    (!!c.owner && seen.has(c.owner));
   const prefix = hash(JSON.stringify([url, step, view])).slice(0, 16);
   await mkdir(join(out, "focus"), { recursive: true });
   await page.evaluate(() => {
@@ -111,20 +144,26 @@ export async function walk(
     e.remove();
     window.scrollTo(0, 0);
   });
-  let complete = false;
+  let complete = false,
+    framed = 0,
+    lastTop: number | undefined;
   for (let i = 0; i < h.config.maxTabs; i++) {
     await h.pressKey("Tab");
-    const info = await h.focusedElement();
-    if (!info) {
+    const focus = await h.focusedElement();
+    if (!focus) {
       complete = true;
       break;
     }
+    const { frame, ...info } = focus;
     const { selector: sel, rect: r } = info;
     const last = sequence.at(-1);
     sequence.push(info);
     onFocus?.(sequence.length);
     const same = last?.selector === sel;
+    // Inside an embedded frame the outer element stays focused while Tab moves between the frame's controls.
+    framed = frame && same ? framed + 1 : 0;
     const stuck =
+      !frame &&
       sequence.length >= 4 &&
       sequence.slice(-4).every((e) => e.selector === sel);
     const loop = [2, 3, 4, 5].some(
@@ -138,7 +177,7 @@ export async function walk(
           ) &&
         new Set(sequence.slice(-n).map((e) => e.selector)).size > 1,
     );
-    if (stuck || loop) {
+    if (stuck || loop || framed >= frameLimit) {
       findings.push(
         make(
           url,
@@ -150,7 +189,21 @@ export async function walk(
             "Fokus utknął podczas przechodzenia klawiszem Tab.",
             "Focus is trapped during Tab navigation.",
           ],
-          { evidence: { focusSequence: sequence.slice(-10) } },
+          {
+            evidence: {
+              focusSequence: sequence.slice(-10),
+              ...(stuck || loop
+                ? {}
+                : {
+                    note:
+                      "Fokus pozostał w osadzonej ramce przez " +
+                      framed +
+                      " naciśnięć Tab. / Focus stayed inside an embedded frame for " +
+                      framed +
+                      " Tab presses.",
+                  }),
+            },
+          },
         ),
       );
       break;
@@ -159,17 +212,63 @@ export async function walk(
       !same &&
       seen.has(sel) &&
       sel === sequence[0].selector &&
-      !controls.some((c) => c.tab && !seen.has(c.sel))
+      !controls.some((c) => c.tab && !skipped(c))
     ) {
       complete = true;
       break;
     }
     seen.add(sel);
+    const group = groupOf.get(sel);
+    if (group) seenGroups.add(group);
     if (same) {
       info.screenshot = last.screenshot;
       continue;
     }
-    if (last && last.rect.y - r.y > Math.max(180, view.height * 0.35))
+    const state = await page.evaluate(() => {
+      const e = window.fokusActive()!,
+        r = e.getBoundingClientRect();
+      // Composed ancestry, so that controls inside shadow roots are compared correctly.
+      const parent = (n: Node) =>
+        n.parentNode instanceof ShadowRoot ? n.parentNode.host : n.parentNode;
+      const holds = (a: Node, b: Node) => {
+        for (let n: Node | null = b; n; n = parent(n)) if (n === a) return true;
+        return false;
+      };
+      const x = r.x + r.width / 2,
+        y = r.y + r.height / 2;
+      let top = document.elementFromPoint(x, y);
+      while (top?.shadowRoot) {
+        const inner = top.shadowRoot.elementFromPoint(x, y);
+        if (!inner || inner === top) break;
+        top = inner;
+      }
+      let covered = false;
+      for (
+        let t: Node | null = top;
+        t instanceof Element && !holds(t, e) && !holds(e, t);
+        t = parent(t)
+      ) {
+        const b = t.getBoundingClientRect(),
+          s = getComputedStyle(t);
+        if (
+          ["fixed", "sticky"].includes(s.position) &&
+          Number(s.opacity) > 0 &&
+          b.left <= r.left &&
+          b.top <= r.top &&
+          b.right >= r.right &&
+          b.bottom >= r.bottom
+        ) {
+          covered = true;
+          break;
+        }
+      }
+      // Document coordinates: the page scrolls while focus moves.
+      return { covered, top: r.top + scrollY };
+    });
+    if (
+      lastTop !== undefined &&
+      lastTop - state.top > Math.max(180, view.height * 0.35)
+    )
       findings.push(
         make(
           url,
@@ -181,49 +280,26 @@ export async function walk(
             "Sprawdź duży skok fokusu w górę.",
             "Check a large backward focus jump.",
           ],
-          { evidence: { focusSequence: [last, info] } },
+          { evidence: { focusSequence: [last!, info] } },
         ),
       );
-    const covered = await page.evaluate(() => {
-      const e = document.activeElement!,
-        r = e.getBoundingClientRect();
-      const top = document.elementFromPoint(
-        r.x + r.width / 2,
-        r.y + r.height / 2,
-      );
-      for (
-        let t = top;
-        t && !t.contains(e) && !e.contains(t);
-        t = t.parentElement
-      ) {
-        const b = t.getBoundingClientRect(),
-          s = getComputedStyle(t);
-        if (
-          ["fixed", "sticky"].includes(s.position) &&
-          Number(s.opacity) > 0 &&
-          b.left <= r.left &&
-          b.top <= r.top &&
-          b.right >= r.right &&
-          b.bottom >= r.bottom
-        )
-          return true;
-      }
-      return false;
-    });
-    const x = Math.max(0, Math.floor(r.x) - 6),
-      y = Math.max(0, Math.floor(r.y) - 6);
+    lastTop = state.top;
+    // The scanner cannot see focus inside a frame, so it does not compare screenshots there.
+    if (frame) continue;
+    const x0 = Math.max(0, Math.floor(r.x) - 6),
+      y0 = Math.max(0, Math.floor(r.y) - 6);
     const clip = {
-      x,
-      y,
-      width: Math.min(view.width - x, Math.ceil(r.width) + 13),
-      height: Math.min(view.height - y, Math.ceil(r.height) + 13),
+      x: x0,
+      y: y0,
+      width: Math.min(view.width, Math.ceil(r.x + r.width) + 7) - x0,
+      height: Math.min(view.height, Math.ceil(r.y + r.height) + 7) - y0,
     };
     if (clip.width <= 0 || clip.height <= 0) continue;
     const focused = await h.screenshot({ clip });
     info.screenshot = "focus/" + prefix + "-" + i + ".png";
     await writeFile(join(out, info.screenshot), focused);
     const evidence = { screenshot: info.screenshot };
-    if (covered) {
+    if (state.covered) {
       findings.push(
         make(
           url,
@@ -242,18 +318,18 @@ export async function walk(
     }
     // Keep the viewport fixed while capturing the same area without focus.
     const scroll = await page.evaluate(() => {
-      const el = document.activeElement as HTMLElement;
       const state = { x: scrollX, y: scrollY };
-      el.blur();
+      (window.fokusActive() as HTMLElement | null)?.blur();
       return state;
     });
     const blurred = await h.screenshot({ clip });
     const restored = await page.evaluate(
       ({ sel, scroll }) => {
-        const el = document.querySelector<HTMLElement>(sel);
+        const el = window.fokusFind(sel) as HTMLElement | null;
         el?.focus({ preventScroll: true });
         return (
-          document.activeElement === el &&
+          !!el &&
+          window.fokusActive() === el &&
           scroll.x === scrollX &&
           scroll.y === scrollY
         );
@@ -278,10 +354,10 @@ export async function walk(
       );
     }
   }
-  for (const { sel, tab } of controls)
-    if (!seen.has(sel) && (complete || !tab))
+  for (const c of controls)
+    if (!skipped(c) && (complete || !c.tab))
       findings.push(
-        make(url, "kbd:unreachable", sel, ["2.1.1"], "likely", [
+        make(url, "kbd:unreachable", c.sel, ["2.1.1"], "likely", [
           "Element pominięty w sekwencji Tab.",
           "Control missing from the Tab sequence.",
         ]),

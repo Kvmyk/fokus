@@ -1,32 +1,16 @@
-import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { homedir } from "node:os";
+import { existsSync } from "node:fs";
 import { spawn } from "node:child_process";
-import { chromium } from "playwright-core";
+import { realTools, sourceOf } from "../mcp/install";
+import { currentOs, defaultProbe, findBrowser, reportsDir } from "../platform";
 import { desktop } from "./server";
 
 // Desktop scans always start without a CMS session or AI credentials.
 delete process.env.FOKUS_TOKEN;
 delete process.env.FOKUS_API_KEY;
-const local = process.env.LOCALAPPDATA || join(homedir(), "AppData", "Local");
+const os = currentOs();
 const windows = process.env.SystemRoot || "C:\\Windows";
-const browsers = [
-  process.env.FOKUS_BROWSER,
-  chromium.executablePath(),
-  ...[
-    process.env.ProgramFiles,
-    process.env["ProgramFiles(x86)"],
-    local,
-  ].flatMap((root) =>
-    root
-      ? [
-          join(root, "Microsoft", "Edge", "Application", "msedge.exe"),
-          join(root, "Google", "Chrome", "Application", "chrome.exe"),
-        ]
-      : [],
-  ),
-];
-const binary = browsers.find((p) => p && existsSync(p));
+const binary = findBrowser(os, defaultProbe(os));
 if (binary) process.env.FOKUS_BROWSER = binary;
 const openFolder = (path: string) => {
   spawn(join(windows, "explorer.exe"), [path], {
@@ -34,7 +18,15 @@ const openFolder = (path: string) => {
     windowsHide: true,
   }).unref();
 };
-const app = desktop({ root: join(local, "Fokus", "Raporty"), openFolder });
+const app = desktop({
+  root: reportsDir(os),
+  openFolder,
+  assistants: {
+    os,
+    tools: realTools(os),
+    source: sourceOf(import.meta.url, process.execPath, true, existsSync),
+  },
+});
 if (process.argv.includes("--no-open")) {
   console.log(app.url.href);
 } else {

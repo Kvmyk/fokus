@@ -94,6 +94,12 @@
               "screenshot": {
                 "type": "string"
               },
+              "overview": {
+                "type": "string"
+              },
+              "zoom": {
+                "type": "string"
+              },
               "focusSequence": {
                 "type": "array",
                 "items": {

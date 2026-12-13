@@ -5,6 +5,7 @@ import {
   hash,
   make,
   propose,
+  redact,
   type Config,
   type Finding,
   type Fix,
@@ -17,6 +18,19 @@ const altResponse = z.strictObject({
 });
 
 type Settings = NonNullable<Config["judge"]>;
+/** Ends model assessment for the whole scan: budget used up or the service cannot be reached. */
+export class JudgeStop extends Error {}
+/** Reads the first JSON object from a model reply, also when it is wrapped in a code fence or prose. */
+export function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    const start = text.indexOf("{"),
+      end = text.lastIndexOf("}");
+    if (start < 0 || end <= start) throw Error("JSON");
+    return JSON.parse(text.slice(start, end + 1));
+  }
+}
 export interface JudgeProvider {
   ask(prompt: string, data: string, images?: string[]): Promise<string>;
 }
@@ -27,13 +41,7 @@ export const verdict = z.strictObject({
   en: z.string().min(1),
   suggestion: z.string().max(500),
 });
-export function redact(s: string) {
-  return s
-    .replace(/<(textarea|select)\b[^>]*>[\s\S]*?<\/\1>/gi, "[field]")
-    .replace(/\svalue\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "")
-    .replace(/[\w.+%-]+@[\w.-]+\.[a-z]{2,}/gi, "[email]")
-    .replace(/\+?\d[\d ().-]{6,}\d/g, "[phone]");
-}
+export { redact };
 export class Provider implements JudgeProvider {
   calls = 0;
   readonly price: number;
@@ -57,7 +65,7 @@ export class Provider implements JudgeProvider {
       this.calls >= s.maxCalls ||
       (this.calls + 1) * this.price > s.maxCost + 1e-10
     )
-      throw Error("Limit AI / AI budget");
+      throw new JudgeStop("Limit AI / AI budget");
     this.calls++;
     const key = process.env[s.keyEnv];
     const anthropic = s.provider === "anthropic";
@@ -87,7 +95,7 @@ export class Provider implements JudgeProvider {
         ),
       ],
     };
-    const result = await fetch(s.endpoint, {
+    const request = fetch(s.endpoint, {
       method: "POST",
       headers,
       redirect: "error",
@@ -121,10 +129,17 @@ export class Provider implements JudgeProvider {
             },
       ),
     });
+    const result = await request.catch((e: Error) => {
+      // A slow local model may time out on one element. Other network errors affect every element.
+      if (e.name === "TimeoutError") throw e;
+      throw new JudgeStop("AI niedostępne / AI unreachable: " + e.message);
+    });
+    if ([401, 403, 404].includes(result.status))
+      throw new JudgeStop("AI HTTP " + result.status);
     if (!result.ok) throw Error("AI HTTP " + result.status);
     const body: any = await result.json();
     if (compact) {
-      const answer = altResponse.parse(JSON.parse(body.message.content));
+      const answer = altResponse.parse(parseJson(body.message.content));
       return JSON.stringify({
         problem: answer.problem,
         certainty: "needs-review",
@@ -134,7 +149,11 @@ export class Provider implements JudgeProvider {
       });
     }
     if (ollama) return body.message.content;
-    return anthropic ? body.content[0].text : body.choices[0].message.content;
+    return anthropic
+      ? body.content.find(
+          (block: { text?: unknown }) => typeof block.text === "string",
+        )?.text
+      : body.choices[0].message.content;
   }
 }
 export async function assess(
@@ -152,12 +171,14 @@ export async function assess(
   for (let i = 0; i < 2; i++) {
     try {
       const result = verdict.parse(
-        JSON.parse(await provider.ask(instructions, data, images)),
+        parseJson(await provider.ask(instructions, data, images)),
       );
       await mkdir(cache, { recursive: true });
       await writeFile(file, JSON.stringify(result));
       return result;
-    } catch {}
+    } catch (e) {
+      if (e instanceof JudgeStop) throw e;
+    }
   }
   return null;
 }
@@ -221,7 +242,18 @@ export async function judge(
       text: "",
     });
   }
-  for (const item of items) {
+  // Confirm keyboard findings first, then images, buttons and links, while the budget lasts.
+  const order = [
+    "focus-visible",
+    "error-clarity",
+    "alt-meaningful",
+    "button-name",
+    "link-name",
+  ];
+  items.sort((a, b) => order.indexOf(a.task) - order.indexOf(b.task));
+  let stopped: string | undefined,
+    skipped = 0;
+  for (const [index, item] of items.entries()) {
     const { sel, task } = item;
     const images: string[] = [];
     let failed = false;
@@ -248,14 +280,22 @@ export async function judge(
       html: redact(item.html),
       context: redact(item.context ?? ""),
     });
-    const result = failed
-      ? null
-      : await assess(
-          provider,
-          [settings.provider, settings.endpoint, settings.model].join("/"),
-          data,
-          images,
-        );
+    let result: z.infer<typeof verdict> | null = null;
+    try {
+      result = failed
+        ? null
+        : await assess(
+            provider,
+            [settings.provider, settings.endpoint, settings.model].join("/"),
+            data,
+            images,
+          );
+    } catch (e) {
+      if (!(e instanceof JudgeStop)) throw e;
+      stopped = e.message;
+      skipped = items.length - index;
+      break;
+    }
     if (result && !result.problem) {
       if (task === "focus-visible") {
         const b = base.find(
@@ -331,5 +371,5 @@ export async function judge(
       );
     if (fix) fixes.push(fix);
   }
-  return { findings, fixes };
+  return { findings, fixes, stopped, skipped };
 }
